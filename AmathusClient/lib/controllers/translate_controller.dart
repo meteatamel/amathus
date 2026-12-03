@@ -20,10 +20,41 @@ class TranslatedFeedItemContent {
 }
 
 class TranslateController {
+  static const int maxTitleChars = 500;
+  static const int maxSummaryChars = 2500;
+  static const int maxDetailChars = 15000;
+
   static final Map<String, TranslatedFeedItemContent> _cache = {};
   static final Map<String, ValueNotifier<String?>> _activeLangNotifiers = {};
   static final Map<String, ValueNotifier<bool>> _loadingNotifiers = {};
   static final Set<String> _inFlightItemTranslations = <String>{};
+
+  static String truncateForTranslation(String text, int maxChars) {
+    if (text.length <= maxChars) return text;
+    if (maxChars <= 0) return '';
+    var cut = text.substring(0, maxChars);
+    final lastSpace = cut.lastIndexOf(RegExp(r'\s'));
+    if (lastSpace > (maxChars * 0.8).floor()) {
+      cut = cut.substring(0, lastSpace);
+    }
+    return cut.trimRight();
+  }
+
+  static Map<String, String> buildTranslateRequestPayload({
+    required String title,
+    required String summary,
+    required String detail,
+    required String sourceLanguage,
+    required String targetLanguage,
+  }) {
+    return {
+      'Title': truncateForTranslation(title, maxTitleChars),
+      'Summary': truncateForTranslation(summary, maxSummaryChars),
+      'Detail': truncateForTranslation(detail, maxDetailChars),
+      'SourceLanguage': sourceLanguage,
+      'TargetLanguage': targetLanguage,
+    };
+  }
 
   static void ensureItemTranslated(FeedItem item, String? targetLanguage) {
     if (targetLanguage == null || targetLanguage.trim().isEmpty) {
@@ -130,13 +161,15 @@ class TranslateController {
       final response = await http.post(
         Uri.parse(Constants.URL_TRANSLATE),
         headers: const {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'Title': item.title,
-          'Summary': item.summary ?? '',
-          'Detail': includeDetail ? (item.detail ?? '') : '',
-          'SourceLanguage': sourceLang,
-          'TargetLanguage': normalizedTarget,
-        }),
+        body: jsonEncode(
+          buildTranslateRequestPayload(
+            title: item.title,
+            summary: item.summary ?? '',
+            detail: includeDetail ? (item.detail ?? '') : '',
+            sourceLanguage: sourceLang,
+            targetLanguage: normalizedTarget,
+          ),
+        ),
       );
 
       if (response.statusCode == 200) {
@@ -212,13 +245,15 @@ class TranslateController {
       final response = await http.post(
         Uri.parse(Constants.URL_TRANSLATE),
         headers: const {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'Title': sourceTitle,
-          'Summary': sourceNarrative,
-          'Detail': '',
-          'SourceLanguage': '',
-          'TargetLanguage': normalizedTarget,
-        }),
+        body: jsonEncode(
+          buildTranslateRequestPayload(
+            title: sourceTitle,
+            summary: sourceNarrative,
+            detail: '',
+            sourceLanguage: '',
+            targetLanguage: normalizedTarget,
+          ),
+        ),
       );
 
       if (response.statusCode == 200) {

@@ -629,10 +629,10 @@ namespace Amathus.Common.Overview
             return root["candidates"]?[0]?["content"]?["parts"]?[0]?["text"]?.ToString();
         }
 
-        private static string BuildGeminiPrompt(List<CandidateArticle> candidates, int totalFeeds, bool columnistsOnly = false)
+        public static string BuildPodcastPromptGuidelines(string edition)
         {
-            var edition = PodcastScriptBuilder.ResolveEdition(DateTime.UtcNow);
-            var (editionEn, editionTr, editionEl, nextEditionEn, nextEditionTr, nextEditionEl) = edition switch
+            var resolvedEdition = PodcastScriptBuilder.ResolveEdition(DateTime.UtcNow, edition);
+            var (editionEn, editionTr, editionEl, nextEditionEn, nextEditionTr, nextEditionEl) = resolvedEdition switch
             {
                 "morning" => (
                     "Cyprus Bicommunal News - Morning",
@@ -660,6 +660,39 @@ namespace Amathus.Common.Overview
                 )
             };
 
+            var editionToneHint = resolvedEdition switch
+            {
+                "morning" => "This is the Morning edition — use a fresh start-of-the-day tone (you may occasionally mention morning coffee, but vary your morning greetings).",
+                "midday" => "This is the Mid-Day edition — use a midday catch-up / afternoon break tone. NEVER say 'grab a coffee' or use morning clichés.",
+                _ => "This is the Evening edition — use a warm evening wind-down / end-of-day reflection tone. NEVER say 'grab a coffee' or use morning clichés."
+            };
+
+            var sb = new StringBuilder();
+            sb.AppendLine("3. Also generate a ~5-minute two-host casual, conversational daily podcast script (podcastTurns, 20 alternating turns between Speaker \"A\" and Speaker \"B\") in English (textEn), Turkish (textTr), and Greek (textEl):");
+            sb.AppendLine($"- EDITION & OPENING TONE: {editionToneHint}");
+            sb.AppendLine("- NATURAL CONVERSATION (DO NOT READ HEADLINES): Never simply read or list news titles/headlines out loud — neither in the opening intro (Turns 0 and 1) nor when introducing each story (Turns 2–17). Instead, talk through the themes and stories naturally in complete, flowing spoken sentences, as two smart, approachable co-hosts having an authentic conversation.");
+            sb.AppendLine("- Turn 0 (speaker \"A\") MUST warmly welcome listeners to \"" + editionEn + "\" (in Turkish: \"" + editionTr + "\", in Greek: \"" + editionEl + "\") with a time-appropriate greeting and naturally talk through a couple of the biggest themes shaping today's news without reciting headline titles.");
+            sb.AppendLine("- Turn 1 (speaker \"B\") MUST build on that naturally, mention one or two other interesting angles coming up in conversational phrasing (not headline lists), and transition smoothly into the first story.");
+            sb.AppendLine("- STRUCTURED REGIONAL PODCAST ORDER (STRICT): Organize the 8 podcast stories (Turns 2–17, alternating 2 turns per story between speaker \"A\" and speaker \"B\") into 4 clear segments in this exact sequence, skipping any segment gracefully if there are no stories for it:");
+            sb.AppendLine("  (1) Common news covered in both the north and south of Cyprus (stories covered across both North and South newspapers).");
+            sb.AppendLine("  (2) News from the south of Cyprus (stories covered primarily in South newspapers).");
+            sb.AppendLine("  (3) News from the north of Cyprus (stories covered primarily in North newspapers).");
+            sb.AppendLine("  (4) World news (the top 2 major international/regional stories with topic: \"world\").");
+            sb.AppendLine("  Use natural, conversational transitions when moving from one segment to the next. For each story, the first speaker introduces what is happening naturally (never reading a headline title), and the second speaker reacts and adds context, why it matters, and cross-community or international perspective without repeating the first speaker.");
+            sb.AppendLine("- AVOID REPETITIVE FILLER WORDS (CRITICAL IN ALL 3 LANGUAGES): Keep the dialogue natural, fresh, and varied. Do NOT overuse repetitive conversational filler or agreement words:");
+            sb.AppendLine("  * In TURKISH (textTr): Strictly avoid overusing \"kesinlikle\" (do not repeat it across turns; prefer omitting it altogether), and avoid repetitive openers like \"aynen\", \"gerçekten\", or \"elbette\".");
+            sb.AppendLine("  * In ENGLISH (textEn): Avoid overusing \"absolutely\", \"definitely\", \"indeed\", \"totally\", \"yeah, totally\", \"for sure\", \"across the island\", \"island-wide\", or \"Definitely a story we'll be watching closely\".");
+            sb.AppendLine("  * In GREEK (textEl): Avoid overusing \"σίγουρα\", \"απολύτως\", \"πράγματι\", or \"βέβαια\".");
+            sb.AppendLine("  Vary reactions, openings, and transitions on every turn so no two turns sound templated or start the same way.");
+            sb.AppendLine($"- The final 2 turns (\"A\" then \"B\") MUST warmly wrap up this edition (\"{editionEn}\") and invite listeners to join again for the next edition (the \"{nextEditionEn}\" edition in English, \"{nextEditionTr}\" bülteni in Turkish, and \"{nextEditionEl}\" έκδοση in Greek).");
+            sb.AppendLine("- STRICT PODCAST RULES: Do NOT use any personal names for the two podcast hosts. Do NOT mention the number of stories/columns, the number of newspapers/news sources, or the number of articles analyzed.");
+            return sb.ToString();
+        }
+
+        private static string BuildGeminiPrompt(List<CandidateArticle> candidates, int totalFeeds, bool columnistsOnly = false)
+        {
+            var edition = PodcastScriptBuilder.ResolveEdition(DateTime.UtcNow);
+
             var sb = new StringBuilder();
             sb.AppendLine("You are an expert bicommunal Cyprus news editor and broadcast podcast producer fluent in English, Turkish, and Greek.");
             if (columnistsOnly)
@@ -676,7 +709,7 @@ namespace Amathus.Common.Overview
             sb.AppendLine("GEOGRAPHIC PRIORITY & WORLD NEWS INCLUSION (STRICT): You MUST prioritize and order stories/columns as follows:");
             sb.AppendLine("  1st Priority (First 14 to 16 stories): CYPRUS (island-wide, Greek Cypriot, Turkish Cypriot, and bicommunal political, economic, tech/startup, legal, social, and cultural developments — including 1 to 2 notable technology, AI, cybersecurity, digital transformation, or startup stories with topic: \"tech\" when present).");
             sb.AppendLine("  2nd Priority (Next 4 to 6 stories, right after Cyprus): WORLD & REGIONAL NEWS (topic: \"world\" — major international, Middle East, European, US, global, Greece, and Turkey developments covered in the newspapers).");
-            sb.AppendLine("The selected Top Stories list MUST include 14 to 16 major Cyprus stories first, followed immediately by 4 to 6 major World/international stories (labeled with topic: \"world\"). Similarly, the 5-minute podcast (8 stories total) MUST cover the top 6 Cyprus stories first (Turns 2–13), followed by the top 2 World/international stories (Turns 14–17) before the closing wrap-up.");
+            sb.AppendLine("The selected Top Stories list MUST include 14 to 16 major Cyprus stories first, followed immediately by 4 to 6 major World/international stories (labeled with topic: \"world\"). Similarly, the 5-minute podcast (8 stories total, Turns 2–17) MUST follow the strict 4-segment regional order: (1) Common news covered in both north and south Cyprus, (2) News from the south, (3) News from the north, and (4) World news — skipping any empty segment gracefully.");
             sb.AppendLine("Within Cyprus topics, prioritize themes covered across different language communities in Cyprus and major island-wide developments, ensuring a balanced selection across Turkish, Greek, and English sources.");
             sb.AppendLine("COMMUNITY & GEOGRAPHIC QUALIFICATION (CRITICAL FOR BOTH STORIES AND PODCAST):");
             sb.AppendLine("- Because listeners and readers come from both Greek Cypriot and Turkish Cypriot communities, ALWAYS explicitly qualify events, municipalities, institutions, political parties, ministries, and officials in the north so there is never any ambiguity (for example, never refer to an event in the northern part of Nicosia simply as 'in Nicosia' or 'Municipality of Nicosia', and never drop an acronym like 'LTB' without explaining that it is the Nicosia Turkish Municipality).");
@@ -690,22 +723,7 @@ namespace Amathus.Common.Overview
             sb.AppendLine("- Provide topic: one of \"politics\", \"society\", \"economy\", \"tech\", \"sports\", \"culture\", or \"world\".");
             sb.AppendLine("- Provide articleIndices: the array of integer indices of all articles/columns from the list below that cover or relate to this topic (include at least 1 and up to 6 matching items from different newspapers).");
             sb.AppendLine("2. Also provide a 1-2 sentence daily overview summary in English (summaryEn), Turkish (summaryTr), and Greek (summaryEl) focusing on the top Cyprus developments.");
-            var editionToneHint = edition switch
-            {
-                "morning" => "This is the Morning edition — use a fresh start-of-the-day tone (you may occasionally mention morning coffee, but vary your morning greetings).",
-                "midday" => "This is the Mid-Day edition — use a midday catch-up / afternoon break tone. NEVER say 'grab a coffee' or use morning clichés.",
-                _ => "This is the Evening edition — use a warm evening wind-down / end-of-day reflection tone. NEVER say 'grab a coffee' or use morning clichés."
-            };
-
-            sb.AppendLine("3. Also generate a ~5-minute two-host casual, conversational daily podcast script (podcastTurns, 20 alternating turns between Speaker \"A\" and Speaker \"B\") in English (textEn), Turkish (textTr), and Greek (textEl):");
-            sb.AppendLine($"- EDITION & OPENING TONE: {editionToneHint}");
-            sb.AppendLine("- NATURAL CONVERSATION (DO NOT READ HEADLINES): Never simply read or list news titles/headlines out loud — neither in the opening intro (Turns 0 and 1) nor when introducing each story (Turns 2–17). Instead, talk through the themes and stories naturally in complete, flowing spoken sentences, as two smart, approachable co-hosts having an authentic conversation.");
-            sb.AppendLine("- Turn 0 (speaker \"A\") MUST warmly welcome listeners to \"" + editionEn + "\" (in Turkish: \"" + editionTr + "\", in Greek: \"" + editionEl + "\") with a time-appropriate greeting and naturally talk through a couple of the biggest themes shaping today's news without reciting headline titles.");
-            sb.AppendLine("- Turn 1 (speaker \"B\") MUST build on that naturally, mention one or two other interesting angles coming up in conversational phrasing (not headline lists), and transition smoothly into the first story.");
-            sb.AppendLine("- Subsequent turns MUST alternate between speaker \"A\" and speaker \"B\" (2 turns per topic across 8 stories: first the top 6 Cyprus stories in Turns 2–13, and then the top 2 World/international stories in Turns 14–17): the first speaker introduces what is happening in the story in a natural, conversational way (never reading a headline title), and the second speaker reacts naturally and adds context, why it matters, and cross-community or international perspective without repeating the first speaker.");
-            sb.AppendLine("- AVOID REPETITIVE FILLERS: Do NOT overuse phrases like \"Yeah, totally\", \"Totally\", \"across the island\", \"island-wide\", or \"Definitely a story we'll be watching closely\". Vary reactions, openings, and transitions on every turn so no two turns sound templated or start the same way.");
-            sb.AppendLine($"- The final 2 turns (\"A\" then \"B\") MUST warmly wrap up this edition (\"{editionEn}\") and invite listeners to join again for the next edition (the \"{nextEditionEn}\" edition in English, \"{nextEditionTr}\" bülteni in Turkish, and \"{nextEditionEl}\" έκδοση in Greek).");
-            sb.AppendLine("- STRICT PODCAST RULES: Do NOT use any personal names for the two podcast hosts. Do NOT mention the number of stories/columns, the number of newspapers/news sources, or the number of articles analyzed.");
+            sb.Append(BuildPodcastPromptGuidelines(edition));
             sb.AppendLine("Return strictly valid JSON with schema:");
             sb.AppendLine(@"{
   ""summaryEn"": ""..."",
@@ -740,9 +758,11 @@ namespace Amathus.Common.Overview
             {
                 var cleanSummary = CleanSnippet(c.Item.Summary ?? c.Item.Detail, 180);
                 var geoLabel = TextUtil.GetGeoRelevanceLabel(c.GeoTier);
+                var regionLabel = PodcastScriptBuilder.GetSourceRegionLabel(c.Feed.Id, c.Language);
+                var regionPart = !string.IsNullOrWhiteSpace(regionLabel) ? $" | {regionLabel}" : string.Empty;
                 var authorPart = !string.IsNullOrWhiteSpace(c.Item.Author) ? $" | Author: {c.Item.Author}" : string.Empty;
                 var hoursAgo = Math.Max(0, (int)Math.Round((nowForPrompt - EnsureUtc(c.Item.PublishDate)).TotalHours));
-                sb.AppendLine($"[{c.Index}] ({c.Feed.Id} | {c.Feed.Title} | {c.Language} | {hoursAgo}h ago | Geo: {geoLabel}{authorPart}) {c.Item.Title} — {cleanSummary}");
+                sb.AppendLine($"[{c.Index}] ({c.Feed.Id} | {c.Feed.Title} | {c.Language}{regionPart} | {hoursAgo}h ago | Geo: {geoLabel}{authorPart}) {c.Item.Title} — {cleanSummary}");
             }
 
             return sb.ToString();

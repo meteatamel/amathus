@@ -85,7 +85,7 @@ class AppDrawer extends StatelessWidget {
                 _buildDrawerItem(
                   context,
                   icon: Icons.auto_awesome_rounded,
-                  title: Constants.OVERVIEW,
+                  title: Constants.TOP_TAB_LABEL,
                   onTap: () {
                     Constants.newsViewModeNotifier.value = 'top';
                     Navigator.pushReplacement(
@@ -113,7 +113,7 @@ class AppDrawer extends StatelessWidget {
                 _buildDrawerItem(
                   context,
                   icon: Icons.edit_note_rounded,
-                  title: Constants.COLUMNISTS,
+                  title: Constants.LATEST_COLUMNS,
                   onTap: () => Navigator.pushReplacement(
                     context,
                     MaterialPageRoute(

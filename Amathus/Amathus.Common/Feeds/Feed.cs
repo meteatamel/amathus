@@ -33,6 +33,9 @@ namespace Amathus.Common.Feeds
         public string Language { get; set; }
 
         [FirestoreProperty]
+        public int Weight { get; set; } = 1;
+
+        [FirestoreProperty]
         public DateTime LastUpdatedTime { get; set; }
 
         [FirestoreProperty(ConverterType = typeof(UriConverter))]

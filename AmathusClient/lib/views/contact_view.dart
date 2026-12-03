@@ -1,6 +1,6 @@
 import 'package:amathus/utils/constants.dart' as Constants;
-import 'package:amathus/views/common/drawer.dart';
 import 'package:amathus/views/common/translate_iconbutton.dart';
+import 'package:amathus/views/overview_view.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_email_sender/flutter_email_sender.dart';
@@ -11,6 +11,17 @@ import 'package:url_launcher/url_launcher.dart';
 class ContactView extends StatelessWidget {
   const ContactView({super.key});
 
+  void _handleBack(BuildContext context) {
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+    } else {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const OverviewView()),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<String>(
@@ -18,6 +29,9 @@ class ContactView extends StatelessWidget {
       builder: (context, _, __) {
         return Scaffold(
           appBar: AppBar(
+            leading: BackButton(
+              onPressed: () => _handleBack(context),
+            ),
             titleSpacing: 4,
             title: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -33,7 +47,6 @@ class ContactView extends StatelessWidget {
               ),
             ],
           ),
-          drawer: const AppDrawer(),
           body: const ContactForm(),
         );
       },

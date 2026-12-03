@@ -41,6 +41,13 @@ namespace Amathus.FunctionalTests
         }
 
         [TestMethod]
+        public void Convert_Ant1Live_Converts()
+        {
+            var feed = Read(Source.Ant1Live);
+            AssertTitleLastUpdatedTimeUrlImageUrl(feed);
+        }
+
+        [TestMethod]
         public void Convert_Bagimsiz_Converts()
         {
             var feed = Read(Source.Bagimsiz);
@@ -62,16 +69,16 @@ namespace Amathus.FunctionalTests
         }
 
         [TestMethod]
-        public void Convert_CyprusToday_Converts()
+        public void Convert_CyprusTimes_Converts()
         {
-            var feed = Read(Source.CyprusToday);
+            var feed = Read(Source.CyprusTimes);
             AssertTitleLastUpdatedTimeUrlImageUrl(feed);
         }
 
         [TestMethod]
-        public void Convert_DetayKibris_Converts()
+        public void Convert_CyprusToday_Converts()
         {
-            var feed = Read(Source.DetayKibris);
+            var feed = Read(Source.CyprusToday);
             AssertTitleLastUpdatedTimeUrlImageUrl(feed);
         }
 
@@ -86,6 +93,13 @@ namespace Amathus.FunctionalTests
         public void Convert_Diyalog_Converts()
         {
             var feed = Read(Source.Diyalog);
+            AssertTitleLastUpdatedTimeUrlImageUrl(feed);
+        }
+
+        [TestMethod]
+        public void Convert_FamagustaNews_Converts()
+        {
+            var feed = Read(Source.FamagustaNews);
             AssertTitleLastUpdatedTimeUrlImageUrl(feed);
         }
 
@@ -125,13 +139,6 @@ namespace Amathus.FunctionalTests
         }
 
         [TestMethod]
-        public void Convert_HaberalKibrisli_Converts()
-        {
-            var feed = Read(Source.HaberalKibrisli);
-            AssertTitleLastUpdatedTimeUrlImageUrl(feed);
-        }
-
-        [TestMethod]
         public void Convert_HalkinSesi_Converts()
         {
             var feed = Read(Source.HalkinSesi);
@@ -146,16 +153,16 @@ namespace Amathus.FunctionalTests
         }
 
         [TestMethod]
-        public void Convert_KibrisGencTv_Converts()
+        public void Convert_InCyprus_Converts()
         {
-            var feed = Read(Source.KibrisGencTv);
+            var feed = Read(Source.InCyprus);
             AssertTitleLastUpdatedTimeUrlImageUrl(feed);
         }
 
         [TestMethod]
-        public void Convert_KibrisGercek_Converts()
+        public void Convert_KibrisGencTv_Converts()
         {
-            var feed = Read(Source.KibrisGercek);
+            var feed = Read(Source.KibrisGencTv);
             AssertTitleLastUpdatedTimeUrlImageUrl(feed);
         }
 
@@ -174,13 +181,6 @@ namespace Amathus.FunctionalTests
         }
 
         [TestMethod]
-        public void Convert_KibrisObjektif_Converts()
-        {
-            var feed = Read(Source.KibrisObjektif);
-            AssertTitleLastUpdatedTimeUrlImageUrl(feed);
-        }
-
-        [TestMethod]
         public void Convert_KibrisTime_Converts()
         {
             var feed = Read(Source.KibrisTime);
@@ -195,9 +195,23 @@ namespace Amathus.FunctionalTests
         }
 
         [TestMethod]
-        public void Convert_LondraGazete_Converts()
+        public void Convert_LimassolToday_Converts()
         {
-            var feed = Read(Source.LondraGazete);
+            var feed = Read(Source.LimassolToday);
+            AssertTitleLastUpdatedTimeUrlImageUrl(feed);
+        }
+
+        [TestMethod]
+        public void Convert_Nomisma_Converts()
+        {
+            var feed = Read(Source.Nomisma);
+            AssertTitleLastUpdatedTimeUrlImageUrl(feed);
+        }
+
+        [TestMethod]
+        public void Convert_OmegaLive_Converts()
+        {
+            var feed = Read(Source.OmegaLive);
             AssertTitleLastUpdatedTimeUrlImageUrl(feed);
         }
 

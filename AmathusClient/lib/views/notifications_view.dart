@@ -1,11 +1,22 @@
 import 'package:amathus/controllers/notifications_controller.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
-import 'package:amathus/views/common/drawer.dart';
 import 'package:amathus/views/common/translate_iconbutton.dart';
+import 'package:amathus/views/overview_view.dart';
 import 'package:flutter/material.dart';
 
 class NotificationsView extends StatelessWidget {
   const NotificationsView({super.key});
+
+  void _handleBack(BuildContext context) {
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+    } else {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const OverviewView()),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -14,6 +25,9 @@ class NotificationsView extends StatelessWidget {
       builder: (context, _, __) {
         return Scaffold(
           appBar: AppBar(
+            leading: BackButton(
+              onPressed: () => _handleBack(context),
+            ),
             centerTitle: true,
             titleSpacing: 4,
             title: Padding(
@@ -29,7 +43,6 @@ class NotificationsView extends StatelessWidget {
               ),
             ],
           ),
-          drawer: const AppDrawer(),
           body: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(

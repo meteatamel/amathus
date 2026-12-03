@@ -27,7 +27,9 @@ void main() {
     Constants.setSelectedTopic('all');
     Constants.setOverviewTranslateLanguage(null);
     Constants.newsViewModeNotifier.value = 'top';
-    Constants.columnistsViewModeNotifier.value = 'top';
+    Constants.topTabModeNotifier.value = 'stories';
+    Constants.columnistsViewModeNotifier.value = 'latest';
+    Constants.feedbackPromptDismissedNotifier.value = false;
     ConnectivityController.instance.setOfflineForTesting(false);
   });
 
@@ -41,12 +43,14 @@ void main() {
 
     await tester.pumpWidget(const AmathusApp());
 
-    // Turkish labels: Kıbrıs İki Toplumlu Haberler (AppBar header), Öne Çıkan Haberler, Tüm Haberler & Köşe Yazarları (bottom tabs), Tüm Kaynaklar & Tüm Konular (unified filter bar)
+    // Turkish labels: Kıbrıs İki Toplumlu Haberler (AppBar header), Öne Çıkanlar / Tüm Haberler / Tüm Köşe Yazıları (bottom tabs), Öne Çıkan Haberler & Öne Çıkan Köşe Yazıları (Top toggle), Tüm Konular (topic chips)
     expect(find.text('Kıbrıs İki Toplumlu Haberler'), findsOneWidget);
+    expect(find.text('Öne Çıkanlar'), findsOneWidget);
     expect(find.text('Öne Çıkan Haberler'), findsOneWidget);
+    expect(find.text('Öne Çıkan Köşe Yazıları'), findsOneWidget);
     expect(find.text('Tüm Haberler'), findsOneWidget);
-    expect(find.text('Köşe Yazarları'), findsOneWidget);
-    expect(find.text('Tüm Kaynaklar'), findsOneWidget);
+    expect(find.text('Tüm Köşe Yazıları'), findsOneWidget);
+    expect(find.text('Tüm Kaynaklar'), findsNothing);
     expect(find.text('Tüm Konular'), findsWidgets);
 
     // Switch to Greek
@@ -54,10 +58,12 @@ void main() {
     await tester.pump();
 
     expect(find.text('Δικοινοτικές Ειδήσεις Κύπρου'), findsOneWidget);
+    expect(find.text('Κυριότερα'), findsOneWidget);
     expect(find.text('Κυριότερες Ειδήσεις'), findsOneWidget);
+    expect(find.text('Κυριότερα Άρθρα Γνώμης'), findsOneWidget);
     expect(find.text('Όλες οι Ειδήσεις'), findsOneWidget);
-    expect(find.text('Αρθρογράφοι'), findsOneWidget);
-    expect(find.text('Όλες οι Πηγές'), findsOneWidget);
+    expect(find.text('Όλα τα Άρθρα Γνώμης'), findsOneWidget);
+    expect(find.text('Όλες οι Πηγές'), findsNothing);
     expect(find.text('Όλα τα Θέματα'), findsWidgets);
 
     // Switch to English
@@ -65,9 +71,17 @@ void main() {
     await tester.pump();
 
     expect(find.text('Cyprus Bicommunal News'), findsOneWidget);
+    expect(find.text('Top'), findsOneWidget);
     expect(find.text('Top Stories'), findsOneWidget);
+    expect(find.text('Top Columns'), findsOneWidget);
     expect(find.text('All News'), findsOneWidget);
-    expect(find.text('Columnists'), findsOneWidget);
+    expect(find.text('All Columns'), findsOneWidget);
+    expect(find.text('All Sources'), findsNothing);
+    expect(find.text('All Topics'), findsWidgets);
+
+    // Switch to All News mode: source filter pill is visible
+    Constants.newsViewModeNotifier.value = 'latest';
+    await tester.pump();
     expect(find.text('All Sources'), findsOneWidget);
     expect(find.text('All Topics'), findsWidgets);
   });
@@ -198,8 +212,8 @@ void main() {
 
     // Default language is 'en', so story is auto-translated to English
     expect(find.text('New Crossing Point Discussions Advance'), findsOneWidget);
-    expect(find.text('Read from:'), findsWidgets);
-    expect(find.text('All Sources'), findsOneWidget);
+    expect(find.text('Read from:'), findsNothing);
+    expect(find.text('All Sources'), findsNothing);
     expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
     expect(find.byType(Slider), findsOneWidget);
     expect(find.text('Yenidüzen'), findsWidgets);
@@ -219,7 +233,7 @@ void main() {
       findsOneWidget,
     );
 
-    // Tapping the story card opens FeedItemView for the first source by default
+    // Tapping the story card opens OverviewStoryView with AI title, summary, and reporting sources
     await tester.ensureVisible(
       find.text('Προχωρούν οι συζητήσεις για νέο σημείο διέλευσης'),
     );
@@ -228,13 +242,26 @@ void main() {
       find.text('Προχωρούν οι συζητήσεις για νέο σημείο διέλευσης'),
     );
     await tester.pumpAndSettle();
-    expect(find.byType(FeedItemView), findsOneWidget);
-    expect(find.text('Geçiş kapılarında yeni adım'), findsOneWidget);
+    expect(find.byType(OverviewStoryView), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(OverviewStoryView),
+        matching: find.text('Προχωρούν οι συζητήσεις για νέο σημείο διέλευσης'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(OverviewStoryView),
+        matching: find.text('Οι εφημερίδες και των δύο κοινοτήτων αναφέρουν πρόοδο.'),
+      ),
+      findsOneWidget,
+    );
 
     // Navigate back to Top Stories
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.byType(FeedItemView), findsNothing);
+    expect(find.byType(OverviewStoryView), findsNothing);
 
     // Show Original and test Topic Filtering before tapping newspaper logo
     Constants.setOverviewTranslateLanguage(null);

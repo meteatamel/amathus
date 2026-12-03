@@ -236,7 +236,11 @@ class PodcastPlaybackController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void attachOverview(NewsOverview overview, String defaultLanguage) {
+  void attachOverview(
+    NewsOverview overview,
+    String defaultLanguage, {
+    bool prefetch = true,
+  }) {
     final prevOverview = _overview;
     final prevDefaultLang = _defaultLanguage;
     _overview = overview;
@@ -254,7 +258,9 @@ class PodcastPlaybackController extends ChangeNotifier {
       _stopAndReset();
     }
 
-    _prefetchInitialTurns();
+    if (prefetch) {
+      _prefetchInitialTurns();
+    }
   }
 
   String get effectiveLanguage {
@@ -616,12 +622,14 @@ class TopStoriesPodcastCard extends StatefulWidget {
   final NewsOverview overview;
   final String defaultLanguage;
   final bool isColumnists;
+  final bool isLoadingLatest;
 
   const TopStoriesPodcastCard({
     super.key,
     required this.overview,
     required this.defaultLanguage,
     this.isColumnists = false,
+    this.isLoadingLatest = false,
   });
 
   @override
@@ -639,15 +647,24 @@ class _TopStoriesPodcastCardState extends State<TopStoriesPodcastCard>
   @override
   void initState() {
     super.initState();
-    _controller.attachOverview(widget.overview, widget.defaultLanguage);
+    _controller.attachOverview(
+      widget.overview,
+      widget.defaultLanguage,
+      prefetch: !widget.isLoadingLatest,
+    );
   }
 
   @override
   void didUpdateWidget(covariant TopStoriesPodcastCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.overview != widget.overview ||
-        oldWidget.defaultLanguage != widget.defaultLanguage) {
-      _controller.attachOverview(widget.overview, widget.defaultLanguage);
+        oldWidget.defaultLanguage != widget.defaultLanguage ||
+        (oldWidget.isLoadingLatest && !widget.isLoadingLatest)) {
+      _controller.attachOverview(
+        widget.overview,
+        widget.defaultLanguage,
+        prefetch: !widget.isLoadingLatest,
+      );
     }
   }
 
@@ -679,12 +696,15 @@ class _TopStoriesPodcastCardState extends State<TopStoriesPodcastCard>
         final lang = _controller.effectiveLanguage;
         final edition = _controller.effectiveEdition;
         final isPlayingNow = _controller.isPlaying && !_controller.isPaused;
+        final isLoadingLatest = widget.isLoadingLatest;
+        final isBusyLoading = isLoadingLatest || _controller.isLoadingAudio;
         final updatedAgo = timeago.format(
           widget.overview.generatedAt,
           locale: lang,
         );
-        final updatedLabel =
-            Constants.podcastLastUpdatedLabelFor(updatedAgo, lang);
+        final updatedLabel = isLoadingLatest
+            ? Constants.podcastLoadingLatestLabelFor(lang)
+            : Constants.podcastLastUpdatedLabelFor(updatedAgo, lang);
 
         return Container(
           decoration: BoxDecoration(
@@ -760,11 +780,23 @@ class _TopStoriesPodcastCardState extends State<TopStoriesPodcastCard>
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
-                                Icons.schedule_rounded,
-                                size: 12.5,
-                                color: Color(0xFF64748B),
-                              ),
+                              if (isLoadingLatest)
+                                const SizedBox(
+                                  width: 11,
+                                  height: 11,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 1.8,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      Color(0xFF64748B),
+                                    ),
+                                  ),
+                                )
+                              else
+                                const Icon(
+                                  Icons.schedule_rounded,
+                                  size: 12.5,
+                                  color: Color(0xFF64748B),
+                                ),
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
@@ -786,57 +818,64 @@ class _TopStoriesPodcastCardState extends State<TopStoriesPodcastCard>
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF0F2942), Color(0xFF1E3A5F)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(15),
-                        border: Border.all(
-                          color: const Color(0xFFFBBF24),
-                          width: 2.0,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color:
-                                const Color(0xFF0F2942).withValues(alpha: 0.28),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
+                    Opacity(
+                      opacity: isLoadingLatest ? 0.65 : 1.0,
+                      child: Container(
+                        width: 52,
+                        height: 52,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF0F2942), Color(0xFF1E3A5F)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
                           ),
-                        ],
-                      ),
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.transparent,
-                          shadowColor: Colors.transparent,
-                          foregroundColor: const Color(0xFFFBBF24),
-                          padding: EdgeInsets.zero,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(13),
+                          borderRadius: BorderRadius.circular(15),
+                          border: Border.all(
+                            color: const Color(0xFFFBBF24),
+                            width: 2.0,
                           ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF0F2942)
+                                  .withValues(alpha: 0.28),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                         ),
-                        onPressed: _controller.togglePlayPause,
-                        child: _controller.isLoadingAudio
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.6,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    Color(0xFFFBBF24),
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.transparent,
+                            disabledBackgroundColor: Colors.transparent,
+                            shadowColor: Colors.transparent,
+                            foregroundColor: const Color(0xFFFBBF24),
+                            disabledForegroundColor: const Color(0xFFFBBF24),
+                            padding: EdgeInsets.zero,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                          ),
+                          onPressed: isLoadingLatest
+                              ? null
+                              : _controller.togglePlayPause,
+                          child: isBusyLoading
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.6,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      Color(0xFFFBBF24),
+                                    ),
                                   ),
+                                )
+                              : Icon(
+                                  isPlayingNow
+                                      ? Icons.pause_rounded
+                                      : Icons.play_arrow_rounded,
+                                  size: 30,
                                 ),
-                              )
-                            : Icon(
-                                isPlayingNow
-                                    ? Icons.pause_rounded
-                                    : Icons.play_arrow_rounded,
-                                size: 30,
-                              ),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -861,8 +900,12 @@ class _TopStoriesPodcastCardState extends State<TopStoriesPodcastCard>
                           value: _controller.overallProgress,
                           min: 0.0,
                           max: 1.0,
-                          onChanged: _controller.setDraggingFraction,
-                          onChangeEnd: _controller.seekToOverallFraction,
+                          onChanged: isLoadingLatest
+                              ? null
+                              : _controller.setDraggingFraction,
+                          onChangeEnd: isLoadingLatest
+                              ? null
+                              : _controller.seekToOverallFraction,
                         ),
                       ),
                     ),
@@ -889,7 +932,7 @@ class _TopStoriesPodcastCardState extends State<TopStoriesPodcastCard>
                     const SizedBox(width: 6),
                     InkWell(
                       borderRadius: BorderRadius.circular(10),
-                      onTap: _controller.cycleSpeed,
+                      onTap: isLoadingLatest ? null : _controller.cycleSpeed,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,

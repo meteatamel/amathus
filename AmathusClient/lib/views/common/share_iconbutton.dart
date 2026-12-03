@@ -1,5 +1,6 @@
 import 'package:amathus/models/feeditem.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
+import 'package:amathus/utils/deep_link.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -22,8 +23,7 @@ class ShareIconButton extends StatelessWidget {
         message: Constants.SHARE,
         child: InkWell(
           borderRadius: BorderRadius.circular(10),
-          onTap: () async =>
-              await _socialShare(context, item.title, item.url ?? ''),
+          onTap: () async => await _socialShare(context),
           child: Container(
             padding: const EdgeInsets.symmetric(
               horizontal: 12,
@@ -78,21 +78,17 @@ class ShareIconButton extends StatelessWidget {
         size: compact ? 16 : 20,
         color: compact ? const Color(0xFF0F2942) : const Color(0xFF2563EB),
       ),
-      onPressed: () async =>
-          await _socialShare(context, item.title, item.url ?? ''),
+      onPressed: () async => await _socialShare(context),
     );
   }
 
-  Future<void> _socialShare(
-    BuildContext context,
-    String title,
-    String url,
-  ) async {
+  Future<void> _socialShare(BuildContext context) async {
     final box = context.findRenderObject() as RenderBox?;
+    final payload = buildSharePayload(item);
     await SharePlus.instance.share(
       ShareParams(
-        text: '${Constants.APP_NAME}: $title - $url',
-        subject: '${Constants.APP_NAME}: $title',
+        text: payload.text,
+        subject: payload.subject,
         sharePositionOrigin:
             box != null ? box.localToGlobal(Offset.zero) & box.size : null,
       ),

@@ -30,23 +30,18 @@ namespace Amathus.Common.Picker
         public List<Feed> Pick(int limit)
         {
             var feedsWithItems = _feeds.Where(feed => feed.Items != null && feed.Items.Count != 0).ToList();
-            if (feedsWithItems.Count == 0)
+            if (feedsWithItems.Count == 0 || limit <= 0)
             {
-                return feedsWithItems;
+                return new List<Feed>();
             }
 
-            var numberOfItemsPerSource = limit / feedsWithItems.Count;
-            var remainingItems = limit % feedsWithItems.Count;
+            var quotas = ComputeWeightedQuotas(feedsWithItems, limit);
             var recentTechCutoff = DateTime.UtcNow.AddDays(-7);
 
-            foreach (var feed in feedsWithItems)
+            for (int idx = 0; idx < feedsWithItems.Count; idx++)
             {
-                var takeCount = numberOfItemsPerSource + (remainingItems > 0 ? 1 : 0);
-                if (remainingItems > 0)
-                {
-                    remainingItems--;
-                }
-
+                var feed = feedsWithItems[idx];
+                var takeCount = quotas[idx];
                 var allItems = feed.Items;
                 var picked = allItems.Take(takeCount).ToList();
 
@@ -72,6 +67,82 @@ namespace Amathus.Common.Picker
             }
 
             return feedsWithItems.Where(feed => feed.Items != null && feed.Items.Count != 0).ToList();
+        }
+
+        private static int[] ComputeWeightedQuotas(List<Feed> feeds, int limit)
+        {
+            var count = feeds.Count;
+            var quotas = new int[count];
+            var capacities = feeds.Select(f => f.Items.Count).ToArray();
+            var weights = feeds.Select(f => f.Weight > 0 ? f.Weight : 1).ToArray();
+
+            var totalCapacity = capacities.Sum();
+            if (totalCapacity <= limit)
+            {
+                return capacities;
+            }
+
+            var remaining = limit;
+            while (remaining > 0)
+            {
+                var activeIndices = new List<int>();
+                var totalWeight = 0;
+                for (int i = 0; i < count; i++)
+                {
+                    if (quotas[i] < capacities[i])
+                    {
+                        activeIndices.Add(i);
+                        totalWeight += weights[i];
+                    }
+                }
+
+                if (activeIndices.Count == 0 || totalWeight == 0)
+                {
+                    break;
+                }
+
+                var allocatedThisRound = 0;
+                foreach (var i in activeIndices)
+                {
+                    var share = (int)((long)remaining * weights[i] / totalWeight);
+                    if (share > 0)
+                    {
+                        var room = capacities[i] - quotas[i];
+                        var grant = Math.Min(share, room);
+                        quotas[i] += grant;
+                        allocatedThisRound += grant;
+                    }
+                }
+
+                remaining -= allocatedThisRound;
+
+                if (remaining > 0 && allocatedThisRound == 0)
+                {
+                    // Distribute leftover single items to highest-weight active feeds first
+                    var orderedActive = activeIndices
+                        .Where(i => quotas[i] < capacities[i])
+                        .OrderByDescending(i => weights[i])
+                        .ThenBy(i => i)
+                        .ToList();
+
+                    if (orderedActive.Count == 0)
+                    {
+                        break;
+                    }
+
+                    foreach (var i in orderedActive)
+                    {
+                        if (remaining <= 0)
+                        {
+                            break;
+                        }
+                        quotas[i]++;
+                        remaining--;
+                    }
+                }
+            }
+
+            return quotas;
         }
     }
 }

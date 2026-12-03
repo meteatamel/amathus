@@ -15,8 +15,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 class FeedItemView extends StatefulWidget {
   final FeedItem item;
+  final String? overrideTopic;
 
-  const FeedItemView({super.key, required this.item});
+  const FeedItemView({
+    super.key,
+    required this.item,
+    this.overrideTopic,
+  });
 
   @override
   State<FeedItemView> createState() => _FeedItemViewState();
@@ -195,31 +200,11 @@ class _FeedItemViewState extends State<FeedItemView> {
                                   child: item.isColumnist
                                       ? ColumnistBadgePill(author: rawAuthor)
                                       : TopicBadgePill(
-                                          topicCode: item.effectiveTopic,
+                                          topicCode: widget.overrideTopic ??
+                                              item.effectiveTopic,
                                         ),
                                 ),
                               ),
-                              if (isLoading)
-                                const Padding(
-                                  padding: EdgeInsets.only(left: 8),
-                                  child: SizedBox(
-                                    width: 14,
-                                    height: 14,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Color(0xFF0F2942),
-                                    ),
-                                  ),
-                                )
-                              else if (activeLang != null)
-                                Padding(
-                                  padding: const EdgeInsets.only(left: 8),
-                                  child: SourceAndTranslationBadges(
-                                    sourceLang: sourceLang,
-                                    activeTranslationLang: activeLang,
-                                    compact: true,
-                                  ),
-                                ),
                             ],
                           ),
                           const SizedBox(height: 10),
@@ -273,6 +258,27 @@ class _FeedItemViewState extends State<FeedItemView> {
                                   ),
                                 ),
                               ),
+                              if (isLoading)
+                                const Padding(
+                                  padding: EdgeInsets.only(left: 8, right: 4),
+                                  child: SizedBox(
+                                    width: 14,
+                                    height: 14,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Color(0xFF0F2942),
+                                    ),
+                                  ),
+                                )
+                              else if (activeLang != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 8, right: 4),
+                                  child: SourceAndTranslationBadges(
+                                    sourceLang: sourceLang,
+                                    activeTranslationLang: activeLang,
+                                    compact: true,
+                                  ),
+                                ),
                               ShareIconButton(item: item),
                             ],
                           ),

@@ -42,6 +42,15 @@ namespace Amathus.FunctionalTests
         }
 
         [TestMethod]
+        public void Convert_Ant1Live_Converts()
+        {
+            var feedItem = Read(Source.Ant1Live);
+
+            AssertTitleUrlPublishDate(feedItem);
+            Assert.IsTrue(!string.IsNullOrEmpty(feedItem.Summary));
+        }
+
+        [TestMethod]
         public void Convert_Bagimsiz_Converts()
         {
             var feedItem = Read(Source.Bagimsiz);
@@ -71,21 +80,20 @@ namespace Amathus.FunctionalTests
         }
 
         [TestMethod]
+        public void Convert_CyprusTimes_Converts()
+        {
+            var feedItem = Read(Source.CyprusTimes);
+
+            AssertTitleUrlPublishDate(feedItem);
+            Assert.IsTrue(!string.IsNullOrEmpty(feedItem.Summary));
+        }
+
+        [TestMethod]
         public void Convert_CyprusToday_Converts()
         {
             var feedItem = Read(Source.CyprusToday);
 
             AssertTitleUrlPublishDate(feedItem);
-            Assert.IsNotNull(feedItem.ImageUrl);
-        }
-
-        [TestMethod]
-        public void Convert_DetayKibris_Converts()
-        {
-            var feedItem = Read(Source.DetayKibris);
-
-            AssertTitleUrlPublishDate(feedItem);
-            Assert.IsTrue(!string.IsNullOrEmpty(feedItem.Summary));
             Assert.IsNotNull(feedItem.ImageUrl);
         }
 
@@ -107,6 +115,15 @@ namespace Amathus.FunctionalTests
             AssertTitleUrlPublishDate(feedItem);
             Assert.IsTrue(!string.IsNullOrEmpty(feedItem.Summary));
             Assert.IsNotNull(feedItem.ImageUrl);
+        }
+
+        [TestMethod]
+        public void Convert_FamagustaNews_Converts()
+        {
+            var feedItem = Read(Source.FamagustaNews);
+
+            AssertTitleUrlPublishDate(feedItem);
+            Assert.IsTrue(!string.IsNullOrEmpty(feedItem.Summary));
         }
 
         [TestMethod]
@@ -158,15 +175,6 @@ namespace Amathus.FunctionalTests
         }
 
         [TestMethod]
-        public void Convert_HaberalKibrisli_Converts()
-        {
-            var feedItem = Read(Source.HaberalKibrisli);
-
-            AssertTitleUrlPublishDate(feedItem);
-            Assert.IsTrue(!string.IsNullOrEmpty(feedItem.Summary));
-        }
-
-        [TestMethod]
         public void Convert_HalkinSesi_Converts()
         {
             var feedItem = Read(Source.HalkinSesi);
@@ -183,6 +191,15 @@ namespace Amathus.FunctionalTests
             AssertTitleUrlPublishDate(feedItem);
             Assert.IsTrue(!string.IsNullOrEmpty(feedItem.Summary));
             Assert.IsTrue(!string.IsNullOrEmpty(feedItem.Detail));
+        }
+
+        [TestMethod]
+        public void Convert_InCyprus_Converts()
+        {
+            var feedItem = Read(Source.InCyprus);
+
+            AssertTitleUrlPublishDate(feedItem);
+            Assert.IsTrue(!string.IsNullOrEmpty(feedItem.Summary));
         }
 
         [TestMethod]
@@ -205,16 +222,6 @@ namespace Amathus.FunctionalTests
         }
 
         [TestMethod]
-        public void Convert_KibrisGercek_Converts()
-        {
-            var feedItem = Read(Source.KibrisGercek);
-
-            AssertTitleUrlPublishDate(feedItem);
-            Assert.IsTrue(!string.IsNullOrEmpty(feedItem.Summary));
-            Assert.IsNotNull(feedItem.ImageUrl);
-        }
-
-        [TestMethod]
         public void Convert_KibrisManset_Converts()
         {
             var feedItem = Read(Source.KibrisManset);
@@ -222,15 +229,6 @@ namespace Amathus.FunctionalTests
             AssertTitleUrlPublishDate(feedItem);
             Assert.IsTrue(!string.IsNullOrEmpty(feedItem.Summary));
             Assert.IsNotNull(feedItem.ImageUrl);
-        }
-
-        [TestMethod]
-        public void Convert_KibrisObjektif_Converts()
-        {
-            var feedItem = Read(Source.KibrisObjektif);
-
-            AssertTitleUrlPublishDate(feedItem);
-            Assert.IsTrue(!string.IsNullOrEmpty(feedItem.Summary));
         }
 
         [TestMethod]
@@ -253,13 +251,30 @@ namespace Amathus.FunctionalTests
         }
 
         [TestMethod]
-        public void Convert_LondraGazete_Converts()
+        public void Convert_LimassolToday_Converts()
         {
-            var feedItem = Read(Source.LondraGazete);
+            var feedItem = Read(Source.LimassolToday);
 
             AssertTitleUrlPublishDate(feedItem);
             Assert.IsTrue(!string.IsNullOrEmpty(feedItem.Summary));
-            Assert.IsTrue(!string.IsNullOrEmpty(feedItem.Detail));
+        }
+
+        [TestMethod]
+        public void Convert_Nomisma_Converts()
+        {
+            var feedItem = Read(Source.Nomisma);
+
+            AssertTitleUrlPublishDate(feedItem);
+            Assert.IsTrue(!string.IsNullOrEmpty(feedItem.Summary));
+        }
+
+        [TestMethod]
+        public void Convert_OmegaLive_Converts()
+        {
+            var feedItem = Read(Source.OmegaLive);
+
+            AssertTitleUrlPublishDate(feedItem);
+            Assert.IsTrue(!string.IsNullOrEmpty(feedItem.Summary));
         }
 
         [TestMethod]

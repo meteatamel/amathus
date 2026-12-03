@@ -1,11 +1,17 @@
 import 'package:amathus/controllers/notifications_controller.dart';
+import 'package:amathus/models/feeditem.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
+import 'package:amathus/utils/deep_link.dart';
+import 'package:amathus/views/feeditem_view.dart';
 import 'package:amathus/views/overview_view.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
 final GlobalKey<ScaffoldMessengerState> _rootScaffoldMessengerKey =
     GlobalKey<ScaffoldMessengerState>();
+
+typedef DeepLinkResolver = Future<FeedItem?> Function(DeepLinkTarget target);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -21,7 +27,14 @@ Future<void> main() async {
 }
 
 class AmathusApp extends StatelessWidget {
-  const AmathusApp({super.key});
+  final Uri? initialUri;
+  final DeepLinkResolver? deepLinkResolver;
+
+  const AmathusApp({
+    super.key,
+    this.initialUri,
+    this.deepLinkResolver,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -58,9 +71,59 @@ class AmathusApp extends StatelessWidget {
               iconTheme: IconThemeData(color: Colors.white),
             ),
           ),
-          home: const OverviewView(),
+          home: _DeepLinkHost(
+            initialUri: initialUri ?? (kIsWeb ? Uri.base : null),
+            resolver: deepLinkResolver ?? resolveArticleDeepLink,
+          ),
         );
       },
     );
+  }
+}
+
+class _DeepLinkHost extends StatefulWidget {
+  final Uri? initialUri;
+  final DeepLinkResolver resolver;
+
+  const _DeepLinkHost({
+    required this.initialUri,
+    required this.resolver,
+  });
+
+  @override
+  State<_DeepLinkHost> createState() => _DeepLinkHostState();
+}
+
+class _DeepLinkHostState extends State<_DeepLinkHost> {
+  bool _handled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final target = parseArticleDeepLink(widget.initialUri);
+    if (target != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _openDeepLink(target);
+      });
+    }
+  }
+
+  Future<void> _openDeepLink(DeepLinkTarget target) async {
+    if (_handled || !mounted) return;
+    _handled = true;
+
+    final item = await widget.resolver(target);
+    if (item == null || !mounted) return;
+
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FeedItemView(item: item),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const OverviewView();
   }
 }

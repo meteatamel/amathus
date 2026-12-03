@@ -18,29 +18,31 @@ namespace Amathus.Common.Sources
     public class Source
     {
         public const string AlphaNews = "alphanews";
+        public const string Ant1Live = "ant1live";
         public const string Bagimsiz = "bagimsiz";
         public const string BugunKibris = "bugunkibris";
         public const string CyprusMail = "cyprusmail";
+        public const string CyprusTimes = "cyprustimes";
         public const string CyprusToday = "cyprustoday";
-        public const string DetayKibris = "detaykibris";
         public const string Dialogos = "dialogos";
         public const string Diyalog = "diyalog";
+        public const string FamagustaNews = "famagustanews";
         public const string FinancialMirror = "financialmirror";
         public const string GazeddaKibris = "gazeddakibris";
         public const string Giynik = "giynik";
         public const string GundemKibris = "gundemkibris";
         public const string GunesKibris = "guneskibris";
-        public const string HaberalKibrisli = "haberalkibrisli";
         public const string HalkinSesi = "halkinsesi";
         public const string Havadis = "havadis";
+        public const string InCyprus = "incyprus";
         public const string KibrisGazetesi = "kibrisgazetesi";
         public const string KibrisGencTv = "kibrisgenctv";
-        public const string KibrisGercek = "kibrisgercek";
         public const string KibrisManset = "kibrismanset";
-        public const string KibrisObjektif = "kibrisobjektif";
         public const string KibrisTime = "kibristime";
         public const string Lemesos = "lemesos";
-        public const string LondraGazete = "londragazete";
+        public const string LimassolToday = "limassoltoday";
+        public const string Nomisma = "nomisma";
+        public const string OmegaLive = "omegalive";
         public const string PafosPress = "pafospress";
         public const string Philenews = "philenews";
         public const string Politis = "politis";
@@ -57,6 +59,8 @@ namespace Amathus.Common.Sources
         public string Title { get; set; }
 
         public string Language { get; set; }
+
+        public int Weight { get; set; } = 1;
 
         public Uri LogoUrl { get; set; }
 

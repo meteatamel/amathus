@@ -8,6 +8,8 @@ import 'package:amathus/utils/constants.dart' as Constants;
 import 'package:amathus/views/common/bottom_nav_bar.dart';
 import 'package:amathus/views/common/drawer.dart';
 import 'package:amathus/views/common/feed_image.dart';
+import 'package:amathus/views/common/feedback_prompt_card.dart';
+import 'package:amathus/views/common/feeditem_list_tile_wide.dart';
 import 'package:amathus/views/common/feeditems_list.dart';
 import 'package:amathus/views/common/offline_banner.dart';
 import 'package:amathus/views/common/progress_indicator.dart';
@@ -16,21 +18,29 @@ import 'package:amathus/views/common/share_iconbutton.dart';
 import 'package:amathus/views/common/source_language_filter_bar.dart';
 import 'package:amathus/views/common/top_stories_podcast_card.dart';
 import 'package:amathus/views/common/translate_iconbutton.dart';
-import 'package:amathus/views/feeditem_view.dart';
 import 'package:amathus/views/notifications_view.dart';
+import 'package:amathus/views/overview_story_view.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
+export 'package:amathus/views/overview_story_view.dart'
+    show OverviewStoryView, openOverviewSource;
+
 class OverviewView extends StatefulWidget {
   final Future<NewsOverview?> Function()? loadCachedCallback;
   final Future<NewsOverview?> Function({bool refresh})? loadServerCallback;
+  final Future<NewsOverview?> Function()? loadCachedColumnistsCallback;
+  final Future<NewsOverview?> Function({bool refresh})?
+      loadServerColumnistsCallback;
 
   const OverviewView({
     super.key,
     this.loadCachedCallback,
     this.loadServerCallback,
+    this.loadCachedColumnistsCallback,
+    this.loadServerColumnistsCallback,
   });
 
   @override
@@ -39,6 +49,8 @@ class OverviewView extends StatefulWidget {
 
 class _OverviewViewState extends State<OverviewView> {
   final OverviewController _controller = OverviewController();
+  final OverviewController _columnistsOverviewController =
+      OverviewController(columnistsOnly: true);
   final FeedItemsController _feedItemsController = FeedItemsController();
   final BulkTranslateController _bulkTranslateController =
       BulkTranslateController();
@@ -47,8 +59,16 @@ class _OverviewViewState extends State<OverviewView> {
   NewsOverview? _overview;
   bool _isLoading = true;
   bool _isRefreshing = false;
+  bool _isInitialRefreshSettled = false;
   int _maxVisibleTopStories = 20;
   bool _isLoadingMoreStories = false;
+
+  NewsOverview? _columnistsOverview;
+  bool _isLoadingColumnists = true;
+  bool _isRefreshingColumnists = false;
+  bool _columnistsLoadStarted = false;
+  int _maxVisibleTopColumns = 20;
+  bool _isLoadingMoreColumns = false;
 
   @override
   void initState() {
@@ -59,9 +79,16 @@ class _OverviewViewState extends State<OverviewView> {
       _overview = _controller.memoryCached;
       _isLoading = false;
     }
+    if (widget.loadCachedColumnistsCallback == null &&
+        _columnistsOverviewController.memoryCached != null &&
+        _columnistsOverviewController.memoryCached!.stories.isNotEmpty) {
+      _columnistsOverview = _columnistsOverviewController.memoryCached;
+      _isLoadingColumnists = false;
+    }
     Constants.overviewTranslateLanguageNotifier
         .addListener(_onTranslateLanguageChanged);
     Constants.selectedTopicNotifier.addListener(_onTranslateLanguageChanged);
+    Constants.topTabModeNotifier.addListener(_onTopTabModeChanged);
     ConnectivityController.instance.addReconnectListener(_onReconnected);
     ConnectivityController.instance.syncBrowserStatus();
     _loadLatestCachedData();
@@ -69,6 +96,9 @@ class _OverviewViewState extends State<OverviewView> {
       _loadLatestData();
     }
     _loadInitial();
+    if (Constants.topTabModeNotifier.value == 'columns') {
+      _ensureColumnistsOverviewLoaded();
+    }
   }
 
   @override
@@ -76,18 +106,237 @@ class _OverviewViewState extends State<OverviewView> {
     Constants.overviewTranslateLanguageNotifier
         .removeListener(_onTranslateLanguageChanged);
     Constants.selectedTopicNotifier.removeListener(_onTranslateLanguageChanged);
+    Constants.topTabModeNotifier.removeListener(_onTopTabModeChanged);
     ConnectivityController.instance.removeReconnectListener(_onReconnected);
     _latestItemsNotifier.dispose();
     super.dispose();
   }
 
+  void _onTopTabModeChanged() {
+    if (Constants.topTabModeNotifier.value == 'columns') {
+      _ensureColumnistsOverviewLoaded();
+    }
+  }
+
+  void _ensureColumnistsOverviewLoaded() {
+    if (_columnistsLoadStarted) return;
+    _columnistsLoadStarted = true;
+    _loadInitialColumnistsOverview();
+  }
+
+  Future<void> _loadInitialColumnistsOverview() async {
+    final cachedLoader = widget.loadCachedColumnistsCallback ??
+        _columnistsOverviewController.readStored;
+    final cached = await cachedLoader();
+    if (cached != null && cached.stories.isNotEmpty && mounted) {
+      setState(() {
+        _columnistsOverview = cached;
+        _isLoadingColumnists = false;
+      });
+      _translateVisibleColumnistsIfNeeded();
+    }
+    await _refreshColumnistsFromServer(forceRefresh: false);
+  }
+
+  Future<void> _refreshColumnistsFromServer({bool forceRefresh = false}) async {
+    if (mounted) {
+      setState(() {
+        if (_columnistsOverview != null) {
+          _isRefreshingColumnists = true;
+        } else {
+          _isLoadingColumnists = true;
+        }
+      });
+    }
+
+    NewsOverview? fresh;
+    try {
+      final serverLoader = widget.loadServerColumnistsCallback ??
+          _columnistsOverviewController.read;
+      fresh = await serverLoader(refresh: forceRefresh);
+    } catch (_) {
+      fresh = null;
+    }
+    if (!mounted) return;
+
+    setState(() {
+      if (fresh != null && fresh.stories.isNotEmpty) {
+        _columnistsOverview = fresh;
+      }
+      _isLoadingColumnists = false;
+      _isRefreshingColumnists = false;
+    });
+    _translateVisibleColumnistsIfNeeded();
+  }
+
+  void _translateVisibleColumnistsIfNeeded() {
+    if (ConnectivityController.instance.isOffline) return;
+    final ov = _columnistsOverview;
+    final targetLang = Constants.overviewTranslateLanguageNotifier.value;
+    if (ov == null || ov.stories.isEmpty || targetLang == null) return;
+    final visibleSlice = ov.stories.take(_maxVisibleTopColumns).toList();
+    TranslateController.ensureOverviewStoriesTranslated(
+      visibleSlice,
+      targetLang,
+      onUpdated: () {
+        if (mounted) {
+          setState(() {});
+        }
+      },
+    );
+  }
+
+  Future<void> _loadMoreTopColumns() async {
+    if (_maxVisibleTopColumns >= 40 || _isLoadingMoreColumns) return;
+    final ov = _columnistsOverview;
+    if (ov == null) return;
+
+    setState(() {
+      _isLoadingMoreColumns = true;
+    });
+
+    try {
+      final minSpinnerDelay =
+          Future<void>.delayed(const Duration(milliseconds: 650));
+      final feeds = await _feedItemsController.readColumnistsStored() ??
+          await _feedItemsController.readColumnists();
+      final allColumns = <FeedItem>[];
+      if (feeds != null) {
+        for (final feed in feeds) {
+          if (feed.items != null) {
+            for (final item in feed.items!) {
+              if (item.isColumnist) {
+                allColumns.add(item);
+              }
+            }
+          }
+        }
+        allColumns.sort((a, b) => b.publishDate.compareTo(a.publishDate));
+      }
+      await minSpinnerDelay;
+
+      if (ov.stories.length < 40 && allColumns.isNotEmpty) {
+        final existingUrls = <String>{};
+        for (final s in ov.stories) {
+          for (final src in s.sources) {
+            final u = (src.article.url ?? '').trim();
+            if (u.isNotEmpty) existingUrls.add(u);
+          }
+        }
+
+        final extraStories = <OverviewStory>[];
+        for (final item in allColumns) {
+          if (ov.stories.length + extraStories.length >= 40) break;
+          final url = (item.url ?? '').trim();
+          if (url.isNotEmpty && existingUrls.contains(url)) continue;
+          final feed = item.feed;
+          if (feed == null) continue;
+          if (url.isNotEmpty) existingUrls.add(url);
+
+          final narrative = (item.summary ?? '').trim().isNotEmpty
+              ? item.summary!.trim()
+              : (item.detail ?? '').trim();
+          final source = OverviewStorySource(
+            feedId: feed.id,
+            feedTitle: feed.title,
+            feedLanguage:
+                Constants.resolveFeedLanguage(feed.id, feed.language),
+            feedImageUrl: feed.imageUrl,
+            feedUrl: feed.url,
+            article: item,
+          );
+          extraStories.add(
+            OverviewStory(
+              id: 'extra-col-${ov.stories.length + extraStories.length + 1}',
+              titleEn: item.title,
+              titleTr: item.title,
+              titleEl: item.title,
+              narrativeEn: narrative,
+              narrativeTr: narrative,
+              narrativeEl: narrative,
+              imageUrl: item.imageUrl,
+              publishDate: item.publishDate,
+              topic: item.effectiveTopic,
+              sources: [source],
+            ),
+          );
+        }
+
+        if (extraStories.isNotEmpty) {
+          ov.stories.addAll(extraStories);
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _maxVisibleTopColumns = 40;
+          _isLoadingMoreColumns = false;
+        });
+        _translateVisibleColumnistsIfNeeded();
+      }
+    }
+  }
+
+  FeedItem _buildTopColumnFeedItem(
+    OverviewStory story,
+    OverviewStorySource source,
+    String? activeTranslateLang,
+  ) {
+    final cached = FeedItemsController.findCachedItemByUrl(source.article.url);
+    final sourceLang = Constants.resolveFeedLanguage(
+      source.feedId,
+      source.feedLanguage,
+    );
+    final rawSummary = (source.article.summary ?? '').trim();
+    final effectiveSummary = rawSummary.isNotEmpty
+        ? rawSummary
+        : ((cached?.summary ?? '').trim().isNotEmpty
+            ? cached!.summary!
+            : story.narrativeFor(sourceLang));
+    final rawDetail = (source.article.detail ?? '').trim();
+    final effectiveDetail =
+        rawDetail.isNotEmpty ? rawDetail : (cached?.detail ?? effectiveSummary);
+    final rawAuthor = (source.article.author ?? '').trim();
+    final effectiveAuthor =
+        rawAuthor.isNotEmpty ? rawAuthor : cached?.author;
+
+    final item = FeedItem(
+      source.article.title,
+      source.article.publishDate,
+      effectiveSummary,
+      effectiveDetail,
+      source.article.imageUrl ?? story.imageUrl ?? cached?.imageUrl,
+      source.article.url,
+      author: effectiveAuthor,
+      isColumnist: true,
+    )..feed = source.toFeed();
+
+    TranslateController.seedOverviewTranslations(
+      item,
+      titleEl: story.titleEl,
+      summaryEl: story.narrativeEl,
+      titleTr: story.titleTr,
+      summaryTr: story.narrativeTr,
+      titleEn: story.titleEn,
+      summaryEn: story.narrativeEn,
+      activeTargetLang: activeTranslateLang,
+    );
+    return item;
+  }
+
   void _onReconnected() {
     _refreshFromServer(forceRefresh: false);
+    if (_columnistsLoadStarted) {
+      _refreshColumnistsFromServer(forceRefresh: false);
+    }
     _loadLatestData();
   }
 
   void _onTranslateLanguageChanged() {
     _translateVisibleStoriesIfNeeded();
+    if (_columnistsLoadStarted) {
+      _translateVisibleColumnistsIfNeeded();
+    }
   }
 
   void _ensureWorldStoriesIncluded() {
@@ -326,8 +575,13 @@ class _OverviewViewState extends State<OverviewView> {
       });
     }
 
-    final serverLoader = widget.loadServerCallback ?? _controller.read;
-    final fresh = await serverLoader(refresh: forceRefresh);
+    NewsOverview? fresh;
+    try {
+      final serverLoader = widget.loadServerCallback ?? _controller.read;
+      fresh = await serverLoader(refresh: forceRefresh);
+    } catch (_) {
+      fresh = null;
+    }
     if (!mounted) return;
 
     setState(() {
@@ -337,6 +591,7 @@ class _OverviewViewState extends State<OverviewView> {
       }
       _isLoading = false;
       _isRefreshing = false;
+      _isInitialRefreshSettled = true;
     });
     _translateVisibleStoriesIfNeeded();
   }
@@ -360,53 +615,47 @@ class _OverviewViewState extends State<OverviewView> {
   }
 
   Map<String, int>? _computeSourceCounts(bool isTopMode) {
-    final counts = <String, int>{
-      'all': 0,
-      'el': 0,
-      'tr': 0,
-      'en': 0,
+    final seenByLang = <String, Set<String>>{
+      'el': <String>{},
+      'tr': <String>{},
+      'en': <String>{},
     };
+    final seenAll = <String>{};
     if (isTopMode) {
       final ov = _overview;
       if (ov == null || ov.stories.isEmpty) return null;
-      var total = 0;
       for (final story in ov.stories.take(_maxVisibleTopStories)) {
         if (!Constants.matchesSelectedTopic(story.effectiveTopic)) continue;
-        final visibleSources = story.sources
-            .where((s) => Constants.isFeedVisible(s.feedId))
-            .toList();
-        if (visibleSources.isEmpty) continue;
-        total++;
-        final seenLangs = <String>{};
-        for (final s in visibleSources) {
-          seenLangs.add(
-            Constants.resolveFeedLanguage(s.feedId, s.feedLanguage),
-          );
-        }
-        for (final lang in seenLangs) {
-          counts[lang] = (counts[lang] ?? 0) + 1;
+        for (final s in story.sources) {
+          final feedId = s.feedId.trim().toLowerCase();
+          if (feedId.isEmpty || !Constants.isFeedVisible(feedId)) continue;
+          final lang = Constants.resolveFeedLanguage(feedId, s.feedLanguage);
+          seenByLang[lang]?.add(feedId);
+          seenAll.add(feedId);
         }
       }
-      if (total == 0) return null;
-      counts['all'] = total;
-      return counts;
     } else {
       final list = _latestItemsNotifier.value;
       if (list.isEmpty) return null;
-      var total = 0;
       for (final item in list) {
-        final feedId = item.feed?.id;
-        if (!Constants.isFeedVisible(feedId)) continue;
-        if (!Constants.matchesSelectedTopic(item.effectiveTopic)) continue;
-        final lang =
-            Constants.resolveFeedLanguage(feedId, item.feed?.language);
-        counts[lang] = (counts[lang] ?? 0) + 1;
-        total++;
+        final feedId = item.feed?.id.trim().toLowerCase();
+        if (feedId == null ||
+            feedId.isEmpty ||
+            !Constants.isFeedVisible(feedId)) {
+          continue;
+        }
+        final lang = Constants.resolveFeedLanguage(feedId, item.feed?.language);
+        seenByLang[lang]?.add(feedId);
+        seenAll.add(feedId);
       }
-      if (total == 0) return null;
-      counts['all'] = total;
-      return counts;
     }
+    if (seenAll.isEmpty) return null;
+    return <String, int>{
+      'all': seenAll.length,
+      'el': seenByLang['el']!.length,
+      'tr': seenByLang['tr']!.length,
+      'en': seenByLang['en']!.length,
+    };
   }
 
   Map<String, int>? _computeTopicCounts(bool isTopMode) {
@@ -604,11 +853,15 @@ class _OverviewViewState extends State<OverviewView> {
     return ListenableBuilder(
       listenable: Listenable.merge([
         Constants.newsViewModeNotifier,
+        Constants.topTabModeNotifier,
         Constants.languageNotifier,
       ]),
       builder: (context, _) {
         final mode = Constants.newsViewModeNotifier.value;
         final isTopMode = mode != 'latest';
+        final isTopColumns =
+            isTopMode && Constants.topTabModeNotifier.value == 'columns';
+        final isTopStories = isTopMode && !isTopColumns;
         return Scaffold(
           appBar: AppBar(
             centerTitle: true,
@@ -700,29 +953,43 @@ class _OverviewViewState extends State<OverviewView> {
                   _latestItemsNotifier,
                 ]),
                 builder: (context, _) => UnifiedNewsFilterBar(
+                  leadingWidget: isTopMode
+                      ? TopModeSegmentedControl(
+                          modeNotifier: Constants.topTabModeNotifier,
+                        )
+                      : null,
+                  showSourceFilter: !isTopMode,
                   showNewspaperSelector: !isTopMode,
+                  showTopicChips: !isTopColumns,
                   countsBySource: _computeSourceCounts(isTopMode),
                   countsByNewspaper:
                       !isTopMode ? _computeNewspaperCounts() : null,
-                  countsByTopic: _computeTopicCounts(isTopMode),
+                  countsByTopic:
+                      isTopColumns ? null : _computeTopicCounts(isTopMode),
                 ),
               ),
-              if (isTopMode && (_isRefreshing || _isLoadingMoreStories))
+              if (isTopStories && (_isRefreshing || _isLoadingMoreStories))
+                const LinearProgressIndicator(minHeight: 2),
+              if (isTopColumns &&
+                  (_isRefreshingColumnists || _isLoadingMoreColumns))
                 const LinearProgressIndicator(minHeight: 2),
               Expanded(
-                child: isTopMode
+                child: isTopStories
                     ? _buildBody(context)
-                    : FeedItemsList(
-                        loadDataStorageCallback: _loadLatestCachedData,
-                        loadDataCallback: _loadLatestData,
-                        wideTile: true,
-                        bulkController: _bulkTranslateController,
-                        bannerText: Constants.RECENT_NEWS_BANNER,
-                        customFilter: (item) => Constants.matchesSelectedTopic(
-                          item.effectiveTopic,
-                        ),
-                        extraListenable: Constants.selectedTopicNotifier,
-                      ),
+                    : (isTopColumns
+                        ? _buildTopColumnsBody(context)
+                        : FeedItemsList(
+                            loadDataStorageCallback: _loadLatestCachedData,
+                            loadDataCallback: _loadLatestData,
+                            wideTile: true,
+                            bulkController: _bulkTranslateController,
+                            bannerText: Constants.RECENT_NEWS_BANNER,
+                            customFilter: (item) =>
+                                Constants.matchesSelectedTopic(
+                              item.effectiveTopic,
+                            ),
+                            extraListenable: Constants.selectedTopicNotifier,
+                          )),
               ),
             ],
           ),
@@ -790,6 +1057,7 @@ class _OverviewViewState extends State<OverviewView> {
         Constants.sourceLanguageNotifier,
         Constants.hiddenFeedsNotifier,
         Constants.selectedTopicNotifier,
+        Constants.feedbackPromptDismissedNotifier,
       ]),
       builder: (context, _) {
         final activeTranslateLang =
@@ -818,6 +1086,11 @@ class _OverviewViewState extends State<OverviewView> {
           );
         }
 
+        final showFeedbackCard =
+            !Constants.feedbackPromptDismissedNotifier.value;
+        final feedbackListIndex =
+            2 + (visibleStories.length >= 10 ? 10 : visibleStories.length);
+
         return NotificationListener<ScrollNotification>(
           onNotification: (notification) {
             if (_maxVisibleTopStories < 40 &&
@@ -839,6 +1112,7 @@ class _OverviewViewState extends State<OverviewView> {
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                   itemCount: visibleStories.length +
                       2 +
+                      (showFeedbackCard ? 1 : 0) +
                       (_isLoadingMoreStories ? 1 : 0),
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
                   itemBuilder: (context, index) {
@@ -852,9 +1126,16 @@ class _OverviewViewState extends State<OverviewView> {
                       return TopStoriesPodcastCard(
                         overview: overview,
                         defaultLanguage: bannerLang,
+                        isLoadingLatest: !_isInitialRefreshSettled,
                       );
                     }
-                    final storyIdx = index - 2;
+                    if (showFeedbackCard && index == feedbackListIndex) {
+                      return const FeedbackPromptCard();
+                    }
+                    final storyIdx =
+                        (showFeedbackCard && index > feedbackListIndex)
+                            ? index - 3
+                            : index - 2;
                     if (storyIdx >= visibleStories.length) {
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 16),
@@ -916,6 +1197,180 @@ class _OverviewViewState extends State<OverviewView> {
       },
     );
   }
+
+  Widget _buildTopColumnsBody(BuildContext context) {
+    if (_isLoadingColumnists && _columnistsOverview == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CenteredProgressIndicator(),
+              const SizedBox(height: 14),
+              Text(
+                Constants.OVERVIEW_LOADING,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.blueGrey.shade600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final overview = _columnistsOverview;
+    if (overview == null || overview.stories.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                Constants.OVERVIEW_EMPTY,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 15, color: Colors.blueGrey.shade600),
+              ),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                onPressed: () =>
+                    _refreshColumnistsFromServer(forceRefresh: true),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        Constants.languageNotifier,
+        Constants.showOriginalNotifier,
+        Constants.overviewTranslateLanguageNotifier,
+        Constants.sourceLanguageNotifier,
+        Constants.hiddenFeedsNotifier,
+      ]),
+      builder: (context, _) {
+        final activeTranslateLang =
+            Constants.overviewTranslateLanguageNotifier.value;
+        final visibleStories = <(OverviewStory, List<OverviewStorySource>)>[];
+
+        for (final story in overview.stories.take(_maxVisibleTopColumns)) {
+          final sources = _visibleSourcesFor(story);
+          if (sources.isNotEmpty) {
+            visibleStories.add((story, sources));
+          }
+        }
+
+        if (visibleStories.isEmpty) {
+          return Center(
+            child: Text(
+              Constants.NO_NEWS_FOUND,
+              style: TextStyle(fontSize: 15, color: Colors.blueGrey.shade600),
+            ),
+          );
+        }
+
+        return NotificationListener<ScrollNotification>(
+          onNotification: (notification) {
+            if (_maxVisibleTopColumns < 40 &&
+                !_isLoadingMoreColumns &&
+                notification.metrics.maxScrollExtent > 0 &&
+                notification.metrics.pixels >=
+                    notification.metrics.maxScrollExtent - 250) {
+              _loadMoreTopColumns();
+            }
+            return false;
+          },
+          child: RefreshIndicator(
+            onRefresh: () => _refreshColumnistsFromServer(forceRefresh: false),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 860),
+                child: ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                  itemCount: visibleStories.length +
+                      1 +
+                      (_isLoadingMoreColumns ? 1 : 0),
+                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      return PageIntroBanner(
+                        text: Constants.TOP_COLUMNS_BANNER,
+                        icon: Icons.auto_awesome_rounded,
+                      );
+                    }
+                    final storyIdx = index - 1;
+                    if (storyIdx >= visibleStories.length) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.4,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Color(0xFF0F2942),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Text(
+                              Constants.LOADING_MORE,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.blueGrey.shade700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                    final (story, sources) = visibleStories[storyIdx];
+                    final item = _buildTopColumnFeedItem(
+                      story,
+                      sources.first,
+                      activeTranslateLang,
+                    );
+                    final tile = FeedItemListTileWide(item: item);
+                    if (storyIdx >= 20) {
+                      return TweenAnimationBuilder<double>(
+                        key: ValueKey('anim-col-${story.id}'),
+                        tween: Tween<double>(begin: 0.0, end: 1.0),
+                        duration: const Duration(milliseconds: 420),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, value, child) => Opacity(
+                          opacity: value,
+                          child: Transform.translate(
+                            offset: Offset(0, 18 * (1.0 - value)),
+                            child: child,
+                          ),
+                        ),
+                        child: tile,
+                      );
+                    }
+                    return tile;
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
 
 class OverviewLanguageSelector extends StatelessWidget {
@@ -927,33 +1382,6 @@ class OverviewLanguageSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppLanguageButton(lightOnDark: lightOnDark);
   }
-}
-
-void _openOverviewSource(BuildContext context, OverviewStorySource source) {
-  final feed = source.toFeed();
-  final cached = FeedItemsController.findCachedItemByUrl(
-    source.article.url,
-  );
-  final feedItem = cached ?? source.toFeedItem();
-  feedItem.feed ??= feed;
-
-  final activeOverviewLang =
-      Constants.overviewTranslateLanguageNotifier.value;
-  final sourceLang = Constants.resolveFeedLanguage(
-    source.feedId,
-    source.feedLanguage,
-  );
-  if (activeOverviewLang != null && activeOverviewLang != sourceLang) {
-    TranslateController.activeLanguageNotifier(feedItem).value =
-        activeOverviewLang;
-  }
-
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) => FeedItemView(item: feedItem),
-    ),
-  );
 }
 
 class OverviewStoryCard extends StatelessWidget {
@@ -998,9 +1426,14 @@ class OverviewStoryCard extends StatelessWidget {
       color: Colors.white,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: sources.isNotEmpty
-            ? () => _openOverviewSource(context, sources.first)
-            : null,
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => OverviewStoryView(story: story),
+            ),
+          );
+        },
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 12, 10),
           child: Column(
@@ -1094,19 +1527,11 @@ class OverviewStoryCard extends StatelessWidget {
                       runSpacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Padding(
-                          padding: const EdgeInsets.only(right: 2),
-                          child: Text(
-                            Constants.READ_FROM_LABEL,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.blueGrey.shade700,
-                            ),
-                          ),
-                        ),
                         for (final source in sources)
-                          _NewspaperStoryChip(source: source),
+                          _NewspaperStoryChip(
+                            source: source,
+                            overrideTopic: story.effectiveTopic,
+                          ),
                       ],
                     ),
                   ),
@@ -1121,246 +1546,14 @@ class OverviewStoryCard extends StatelessWidget {
   }
 }
 
-class OverviewStoryView extends StatelessWidget {
-  final OverviewStory story;
-
-  const OverviewStoryView({super.key, required this.story});
-
-  List<OverviewStorySource> _visibleSources() {
-    final filtered = story.sources
-        .where(
-          (s) => Constants.matchesSourceLanguageOnly(s.feedId, s.feedLanguage),
-        )
-        .toList();
-    return filtered.isNotEmpty ? filtered : story.sources;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        Constants.languageNotifier,
-        Constants.overviewTranslateLanguageNotifier,
-        Constants.sourceLanguageNotifier,
-        Constants.hiddenFeedsNotifier,
-      ]),
-      builder: (context, _) {
-        final sources = _visibleSources();
-        final sourceLang = story.majorityLanguage(sources);
-        final activeTranslateLang =
-            Constants.overviewTranslateLanguageNotifier.value;
-        final effectiveLang = activeTranslateLang ?? sourceLang;
-        final title = story.titleFor(effectiveLang);
-        final narrative = story.narrativeFor(effectiveLang);
-        final resolvedImage = Constants.resolveImageUrl(story.imageUrl);
-        final shareItem = FeedItem(
-          title,
-          story.publishDate,
-          narrative,
-          narrative,
-          story.imageUrl,
-          sources.isNotEmpty ? sources.first.article.url : null,
-        );
-
-        return Scaffold(
-          appBar: AppBar(
-            centerTitle: true,
-            title: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(9),
-                  child: SizedBox(
-                    width: 42,
-                    height: 42,
-                    child: Transform.scale(
-                      scale: 1.14,
-                      child: Image.asset(
-                        'assets/launcher/icon.png',
-                        width: 42,
-                        height: 42,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Text(
-                    Constants.OVERVIEW,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            actions: const [
-              Padding(
-                padding: EdgeInsets.only(right: 12),
-                child: Center(
-                  child: OverviewLanguageSelector(lightOnDark: true),
-                ),
-              ),
-            ],
-          ),
-          body: Column(
-            children: [
-              Container(
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  border: Border(
-                    bottom: BorderSide(color: Color(0xFFE2E8F0), width: 1),
-                  ),
-                ),
-                child: Align(
-                  alignment: Alignment.center,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 760),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        children: [
-                          const Spacer(),
-                          ShareIconButton(item: shareItem, showLabel: true),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 760),
-                    child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-                      children: [
-                        Card(
-                          elevation: 0,
-                          margin: EdgeInsets.zero,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            side: const BorderSide(
-                              color: Color(0xFFE2E8F0),
-                              width: 1,
-                            ),
-                          ),
-                          color: Colors.white,
-                          child: Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  title,
-                                  style: const TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF0F172A),
-                                    height: 1.32,
-                                  ),
-                                ),
-                                if (resolvedImage.isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 16),
-                                    child: ClipRRect(
-                                      borderRadius: BorderRadius.circular(14),
-                                      child: ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          maxHeight: 280,
-                                        ),
-                                        child: SizedBox(
-                                          width: double.infinity,
-                                          child: kIsWeb
-                                              ? Image.network(
-                                                  resolvedImage,
-                                                  fit: BoxFit.cover,
-                                                  errorBuilder: (
-                                                    context,
-                                                    error,
-                                                    stackTrace,
-                                                  ) =>
-                                                      const SizedBox.shrink(),
-                                                )
-                                              : CachedNetworkImage(
-                                                  imageUrl: resolvedImage,
-                                                  fit: BoxFit.cover,
-                                                  errorWidget: (
-                                                    context,
-                                                    url,
-                                                    error,
-                                                  ) =>
-                                                      const SizedBox.shrink(),
-                                                ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                if (narrative.isNotEmpty) ...[
-                                  const SizedBox(height: 16),
-                                  Text(
-                                    narrative,
-                                    style: const TextStyle(
-                                      fontSize: 16,
-                                      height: 1.65,
-                                      color: Color(0xFF1E293B),
-                                    ),
-                                  ),
-                                ],
-                                if (sources.isNotEmpty) ...[
-                                  const SizedBox(height: 20),
-                                  const Divider(
-                                    height: 1,
-                                    color: Color(0xFFE2E8F0),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  Text(
-                                    Constants.COVERED_BY,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.blueGrey.shade600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      for (final source in sources)
-                                        _NewspaperStoryChip(source: source),
-                                    ],
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
 class _NewspaperStoryChip extends StatelessWidget {
   final OverviewStorySource source;
+  final String? overrideTopic;
 
-  const _NewspaperStoryChip({required this.source});
+  const _NewspaperStoryChip({
+    required this.source,
+    this.overrideTopic,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1373,7 +1566,11 @@ class _NewspaperStoryChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
-          onTap: () => _openOverviewSource(context, source),
+          onTap: () => openOverviewSource(
+            context,
+            source,
+            overrideTopic: overrideTopic,
+          ),
           child: FeedImage(
             item: feed,
             width: 68,

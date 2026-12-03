@@ -13,11 +13,13 @@
 // limitations under the License.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
 using System.ServiceModel.Syndication;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Xml.Linq;
@@ -90,6 +92,8 @@ namespace Amathus.Common.Reader
                 _logger?.LogDebug($"Reading feed: {source.Id}");
                 var feed = LoadFeed(source.Url);
                 feed.Id = source.Id;
+
+                TryAppendNextWordPressPage(source, feed);
 
                 if (source.ColumnistUrl != null)
                 {
@@ -238,8 +242,7 @@ namespace Amathus.Common.Reader
                     }
 
                     if (!string.IsNullOrWhiteSpace(authorName) &&
-                        !string.Equals(authorName.Trim(), "fm", StringComparison.OrdinalIgnoreCase) &&
-                        !string.Equals(authorName.Trim(), "YKP", StringComparison.OrdinalIgnoreCase))
+                        !IsIgnoredAuthorName(authorName))
                     {
                         item.Categories.Add(new SyndicationCategory($"amathus:author:{TextUtil.HtmlDecode(authorName.Trim())}"));
                     }
@@ -358,14 +361,207 @@ namespace Amathus.Common.Reader
             return map;
         }
 
+        private static bool IsIgnoredAuthorName(string authorName)
+        {
+            var trimmed = authorName?.Trim();
+            if (string.IsNullOrWhiteSpace(trimmed))
+            {
+                return true;
+            }
+            return string.Equals(trimmed, "fm", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(trimmed, "YKP", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(trimmed, "Newsroom", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(trimmed, "techlink", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(trimmed, "admin", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(trimmed, "Cyprus Times Newsroom", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private void TryAppendNextWordPressPage(Source source, SyndicationFeed mainFeed)
+        {
+            if (source?.Url == null || mainFeed?.Items == null)
+            {
+                return;
+            }
+
+            if (!source.Url.AbsolutePath.EndsWith("/feed/", StringComparison.OrdinalIgnoreCase) ||
+                !string.IsNullOrEmpty(source.Url.Query))
+            {
+                return;
+            }
+
+            var currentItems = mainFeed.Items.ToList();
+            if (currentItems.Count == 0 || currentItems.Count > 15)
+            {
+                return;
+            }
+
+            try
+            {
+                var page2Uri = new Uri(source.Url.AbsoluteUri + "?paged=2");
+                var page2Feed = LoadFeed(page2Uri);
+                if (page2Feed?.Items == null)
+                {
+                    return;
+                }
+
+                var existingLinks = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var existing in currentItems)
+                {
+                    var link = existing.Links.FirstOrDefault(l => l.RelationshipType == "alternate")?.Uri
+                        ?? existing.Links.FirstOrDefault(l => l.RelationshipType != "enclosure")?.Uri
+                        ?? existing.Links.FirstOrDefault()?.Uri;
+                    if (link != null)
+                    {
+                        existingLinks.Add(link.AbsoluteUri);
+                    }
+                }
+
+                var added = 0;
+                foreach (var item in page2Feed.Items)
+                {
+                    var link = item.Links.FirstOrDefault(l => l.RelationshipType == "alternate")?.Uri
+                        ?? item.Links.FirstOrDefault(l => l.RelationshipType != "enclosure")?.Uri
+                        ?? item.Links.FirstOrDefault()?.Uri;
+                    if (link != null && !existingLinks.Add(link.AbsoluteUri))
+                    {
+                        continue;
+                    }
+                    currentItems.Add(item);
+                    added++;
+                }
+
+                if (added > 0)
+                {
+                    mainFeed.Items = currentItems;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogDebug($"Optional page 2 fetch skipped for {source.Id}: {ex.Message}");
+            }
+        }
+
         private SyndicationFeed LoadFeed(Uri sourceUrl)
         {
+            if (sourceUrl.AbsolutePath.IndexOf("/wp-json/wp/v2/posts", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return LoadWordPressJsonFeed(sourceUrl);
+            }
+
             using var response = HttpClient.GetAsync(sourceUrl).GetAwaiter().GetResult();
             response.EnsureSuccessStatusCode();
             using var stream = response.Content.ReadAsStreamAsync().GetAwaiter().GetResult();
             using var reader = new DateTolerantXmlTextReader(stream);
             var rawFeed = SyndicationFeed.Load(reader);
             return rawFeed;
+        }
+
+        private SyndicationFeed LoadWordPressJsonFeed(Uri apiUrl)
+        {
+            using var response = HttpClient.GetAsync(apiUrl).GetAwaiter().GetResult();
+            response.EnsureSuccessStatusCode();
+            var json = response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+            return ParseWordPressJsonFeed(json, apiUrl);
+        }
+
+        public static SyndicationFeed ParseWordPressJsonFeed(string json, Uri feedUri = null)
+        {
+            var items = new List<SyndicationItem>();
+            DateTimeOffset latestDate = DateTimeOffset.MinValue;
+
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind == JsonValueKind.Array)
+            {
+                XNamespace contentNs = "http://purl.org/rss/1.0/modules/content/";
+                XNamespace dcNs = "http://purl.org/dc/elements/1.1/";
+
+                foreach (var post in doc.RootElement.EnumerateArray())
+                {
+                    var title = post.TryGetProperty("title", out var titleObj) && titleObj.TryGetProperty("rendered", out var titleVal)
+                        ? titleVal.GetString() ?? string.Empty
+                        : string.Empty;
+                    var linkStr = post.TryGetProperty("link", out var linkVal) ? linkVal.GetString() : null;
+                    var excerpt = post.TryGetProperty("excerpt", out var excObj) && excObj.TryGetProperty("rendered", out var excVal)
+                        ? excVal.GetString() ?? string.Empty
+                        : string.Empty;
+                    var content = post.TryGetProperty("content", out var contObj) && contObj.TryGetProperty("rendered", out var contVal)
+                        ? contVal.GetString() ?? string.Empty
+                        : string.Empty;
+
+                    DateTimeOffset pubDate = DateTimeOffset.UtcNow;
+                    var dateStr = post.TryGetProperty("date_gmt", out var dg) ? dg.GetString() : null;
+                    if (!string.IsNullOrWhiteSpace(dateStr) &&
+                        DateTime.TryParse(dateStr, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsedGmt))
+                    {
+                        pubDate = new DateTimeOffset(parsedGmt, TimeSpan.Zero);
+                    }
+                    else if (post.TryGetProperty("date", out var d) &&
+                        DateTime.TryParse(d.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsedLocal))
+                    {
+                        pubDate = new DateTimeOffset(parsedLocal, TimeSpan.Zero);
+                    }
+
+                    if (pubDate > latestDate)
+                    {
+                        latestDate = pubDate;
+                    }
+
+                    var item = new SyndicationItem
+                    {
+                        Title = new TextSyndicationContent(title),
+                        Summary = new TextSyndicationContent(excerpt),
+                        PublishDate = pubDate
+                    };
+
+                    if (!string.IsNullOrWhiteSpace(linkStr) && Uri.TryCreate(linkStr, UriKind.Absolute, out var linkUri))
+                    {
+                        item.Links.Add(SyndicationLink.CreateAlternateLink(linkUri));
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(content))
+                    {
+                        item.ElementExtensions.Add(new XElement(contentNs + "encoded", content));
+                    }
+
+                    if (post.TryGetProperty("_embedded", out var embedded) && embedded.ValueKind == JsonValueKind.Object)
+                    {
+                        if (embedded.TryGetProperty("author", out var authors) &&
+                            authors.ValueKind == JsonValueKind.Array &&
+                            authors.GetArrayLength() > 0)
+                        {
+                            var authorName = authors[0].TryGetProperty("name", out var nameVal) ? nameVal.GetString() : null;
+                            if (!string.IsNullOrWhiteSpace(authorName))
+                            {
+                                item.Authors.Add(new SyndicationPerson { Name = authorName.Trim() });
+                                item.ElementExtensions.Add(new XElement(dcNs + "creator", authorName.Trim()));
+                            }
+                        }
+
+                        if (embedded.TryGetProperty("wp:featuredmedia", out var media) &&
+                            media.ValueKind == JsonValueKind.Array &&
+                            media.GetArrayLength() > 0)
+                        {
+                            var mediaUrl = media[0].TryGetProperty("source_url", out var srcVal) ? srcVal.GetString() : null;
+                            if (!string.IsNullOrWhiteSpace(mediaUrl) && Uri.TryCreate(mediaUrl, UriKind.Absolute, out var mediaUri))
+                            {
+                                item.Links.Add(SyndicationLink.CreateMediaEnclosureLink(mediaUri, "image/jpeg", 0));
+                            }
+                        }
+                    }
+
+                    items.Add(item);
+                }
+            }
+
+            var feed = new SyndicationFeed(items)
+            {
+                LastUpdatedTime = latestDate == DateTimeOffset.MinValue ? DateTimeOffset.UtcNow : latestDate
+            };
+            if (feedUri != null)
+            {
+                feed.Links.Add(SyndicationLink.CreateAlternateLink(feedUri));
+            }
+            return feed;
         }
     }
 }

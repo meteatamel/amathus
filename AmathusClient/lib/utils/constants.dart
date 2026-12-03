@@ -62,12 +62,16 @@ final ValueNotifier<String> selectedTopicNotifier =
 final ValueNotifier<String?> overviewTranslateLanguageNotifier =
     ValueNotifier<String?>('en');
 
-// Active sub-mode inside News tab ('top' = Top Stories, 'latest' = Latest News)
+// Active sub-mode inside News tab ('top' = Top Stories & Columns, 'latest' = All News)
 final ValueNotifier<String> newsViewModeNotifier = ValueNotifier<String>('top');
+
+// Active sub-mode inside Top tab ('stories' = Top Stories, 'columns' = Top Columns)
+final ValueNotifier<String> topTabModeNotifier =
+    ValueNotifier<String>('stories');
 
 // Active sub-mode inside Columnists tab ('top' = Top Columns, 'latest' = Latest Columns)
 final ValueNotifier<String> columnistsViewModeNotifier =
-    ValueNotifier<String>('top');
+    ValueNotifier<String>('latest');
 
 // Hidden newspaper feed IDs (lowercase)
 final ValueNotifier<Set<String>> hiddenFeedsNotifier =
@@ -76,6 +80,14 @@ final ValueNotifier<Set<String>> hiddenFeedsNotifier =
 // Whether the user dismissed the PWA install banner
 final ValueNotifier<bool> installBannerDismissedNotifier =
     ValueNotifier<bool>(false);
+
+// Whether the user dismissed the in-feed feedback prompt card for this session
+final ValueNotifier<bool> feedbackPromptDismissedNotifier =
+    ValueNotifier<bool>(false);
+
+void dismissFeedbackPromptForSession() {
+  feedbackPromptDismissedNotifier.value = true;
+}
 
 String get currentLanguage => languageNotifier.value;
 String? get effectiveTranslateLanguage =>
@@ -525,29 +537,31 @@ Future<void> setAllFeedsVisible(Iterable<String> feedIds, bool visible) async {
 
 const Map<String, String> _knownFeedLanguages = {
   'alphanews': 'el',
+  'ant1live': 'el',
   'bagimsiz': 'tr',
   'bugunkibris': 'tr',
   'cyprusmail': 'en',
+  'cyprustimes': 'el',
   'cyprustoday': 'en',
-  'detaykibris': 'tr',
   'dialogos': 'el',
   'diyalog': 'tr',
+  'famagustanews': 'el',
   'financialmirror': 'en',
   'gazeddakibris': 'tr',
   'giynik': 'tr',
   'gundemkibris': 'tr',
   'guneskibris': 'tr',
-  'haberalkibrisli': 'tr',
   'halkinsesi': 'tr',
   'havadis': 'tr',
+  'incyprus': 'en',
   'kibrisgazetesi': 'tr',
   'kibrisgenctv': 'tr',
-  'kibrisgercek': 'tr',
   'kibrismanset': 'tr',
-  'kibrisobjektif': 'tr',
   'kibristime': 'tr',
   'lemesos': 'el',
-  'londragazete': 'tr',
+  'limassoltoday': 'el',
+  'nomisma': 'el',
+  'omegalive': 'el',
   'pafospress': 'el',
   'philenews': 'el',
   'politis': 'el',
@@ -719,6 +733,11 @@ String get SOURCE_LANGUAGE_SUBTITLE => _trElEn(
 
 // drawer & navigation
 String get NEWS => _trElEn("Haberler", "Ειδήσεις", "News");
+String get TOP_TAB_LABEL => _trElEn(
+      "Öne Çıkanlar",
+      "Κυριότερα",
+      "Top",
+    );
 String get OVERVIEW => _trElEn(
       "Öne Çıkan Haberler",
       "Κυριότερες Ειδήσεις",
@@ -738,6 +757,21 @@ String get HAVE_FEEDBACK => _trElEn(
       "Geri bildirim?",
       "Σχόλια;",
       "Have feedback?",
+    );
+String get FEEDBACK_CARD_TITLE => _trElEn(
+      "Yorum veya öneriniz mi var?",
+      "Έχετε σχόλια ή προτάσεις;",
+      "Do you have comments or suggestions?",
+    );
+String get FEEDBACK_CARD_SUBTITLE => _trElEn(
+      "Uygulamayı geliştirmemize yardımcı olmak için görüşlerinizi paylaşın.",
+      "Μοιραστείτε τη γνώμη σας για να μας βοηθήσετε να βελτιώσουμε την εφαρμογή.",
+      "Share your thoughts to help us improve the app.",
+    );
+String get FEEDBACK_CARD_CTA => _trElEn(
+      "Geri Bildirim Gönder",
+      "Αποστολή Σχολίων",
+      "Send Feedback",
     );
 String get TOP_STORIES_TITLE => OVERVIEW;
 String get READ_FROM_LABEL => _trElEn(
@@ -832,6 +866,17 @@ String podcastLastUpdatedLabelFor(String relativeTime, String lang) {
       return 'Son güncelleme: $relativeTime';
     default:
       return 'Updated $relativeTime';
+  }
+}
+
+String podcastLoadingLatestLabelFor(String lang) {
+  switch (lang.trim().toLowerCase()) {
+    case 'el':
+      return 'Φόρτωση τελευταίου podcast...';
+    case 'tr':
+      return 'En güncel podcast yükleniyor...';
+    default:
+      return 'Loading latest podcast...';
   }
 }
 
@@ -1165,12 +1210,8 @@ String get URL_ERROR => _trElEn(
 
 const Set<String> _darkLogoFeedIds = {
   'cyprustoday',
-  'detaykibris',
   'gundemkibris',
-  'haberalkibrisli',
   'kibrisgazetesi',
-  'kibrisgercek',
-  'londragazete',
 };
 
 bool needsDarkLogoBackground(String? feedId) {

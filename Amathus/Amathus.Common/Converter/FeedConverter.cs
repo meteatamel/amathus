@@ -46,6 +46,7 @@ namespace Amathus.Common.Converter
                     Id = source.Id,
                     Title = source.Title,
                     Language = string.IsNullOrWhiteSpace(source.Language) ? "tr" : source.Language.ToLowerInvariant(),
+                    Weight = source.Weight > 0 ? source.Weight : 1,
                     ImageUrl = source.LogoUrl,
                     // Some feeds do not have last updated time set. In those cases, use current time.
                     LastUpdatedTime = syncFeed.LastUpdatedTime.UtcDateTime == new DateTime() ? DateTime.UtcNow : syncFeed.LastUpdatedTime.UtcDateTime,
@@ -70,18 +71,22 @@ namespace Amathus.Common.Converter
             switch (sourceId)
             {
                 case Source.AlphaNews:
+                case Source.Ant1Live:
                 case Source.BugunKibris:
                 case Source.CyprusMail:
+                case Source.CyprusTimes:
                 case Source.Dialogos:
+                case Source.FamagustaNews:
                 case Source.FinancialMirror:
                 case Source.GazeddaKibris:
                 case Source.Giynik:
                 case Source.GunesKibris:
                 case Source.Havadis:
-                case Source.KibrisObjektif:
+                case Source.InCyprus:
                 case Source.Lemesos:
-                case Source.LondraGazete:
-                case Source.HaberalKibrisli:
+                case Source.LimassolToday:
+                case Source.Nomisma:
+                case Source.OmegaLive:
                 case Source.KibrisGazetesi:
                 case Source.PafosPress:
                 case Source.Philenews:
@@ -91,14 +96,11 @@ namespace Amathus.Common.Converter
                 case Source.ToThemaOnline:
                 case Source.TVine:
                     return new HtmlImageFooterRemoverFeedItemConverter();
-                case Source.KibrisGercek:
-                    return new HtmlImageSubtextRemoverFeedItemConverter();
                 case Source.YeniCag:
                     return new HtmlRemoverFeedItemConverter();
                 case Source.HalkinSesi:
                 case Source.Vatan:
                     return new HtmlRemoverImageUrlFeedItemConverter();
-                case Source.DetayKibris:
                 case Source.YeniDuzen:
                     return new HtmlImageSubtextRemoverFeedItemConverter();
                 case Source.CyprusToday:

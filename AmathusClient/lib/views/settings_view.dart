@@ -1,15 +1,26 @@
 import 'package:amathus/controllers/feeds_controller.dart';
 import 'package:amathus/controllers/feeds_storage.dart';
 import 'package:amathus/models/feed.dart';
-import 'package:amathus/views/common/drawer.dart';
 import 'package:amathus/views/common/feed_image.dart';
 import 'package:amathus/views/common/progress_indicator.dart';
 import 'package:amathus/views/common/translate_iconbutton.dart';
+import 'package:amathus/views/overview_view.dart';
 import 'package:flutter/material.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
 
 class SettingsView extends StatelessWidget {
   const SettingsView({super.key});
+
+  void _handleBack(BuildContext context) {
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+    } else {
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const OverviewView()),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -18,6 +29,9 @@ class SettingsView extends StatelessWidget {
       builder: (context, _, __) {
         return Scaffold(
           appBar: AppBar(
+            leading: BackButton(
+              onPressed: () => _handleBack(context),
+            ),
             centerTitle: true,
             titleSpacing: 4,
             title: Padding(
@@ -33,7 +47,6 @@ class SettingsView extends StatelessWidget {
               ),
             ],
           ),
-          drawer: const AppDrawer(),
           body: const _ReorderableFeedList(),
         );
       },

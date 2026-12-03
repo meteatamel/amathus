@@ -5,15 +5,26 @@
         "Id": "alphanews",
         "Title": "AlphaNews.Live",
         "Language": "el",
+        "Weight": 4,
         "Url": "https://www.alphanews.live/feed/",
+        "ColumnistUrl": "https://www.alphanews.live/category/apopseis/feed/",
         "TechUrl": "https://www.alphanews.live/tag/technologia/feed/",
         "SecondaryTechUrl": "https://www.alphanews.live/tag/techniti-noimosyni/feed/",
         "LogoUrl": "https://www.alphanews.live/wp-content/themes/alphanews/assets/images/logo.png"
       },
       {
+        "Id": "ant1live",
+        "Title": "ANT1 Live",
+        "Language": "el",
+        "Weight": 4,
+        "Url": "https://www.ant1live.com/rss.xml",
+        "LogoUrl": "https://www.ant1live.com/themes/custom/ant1/images/favicons/android-chrome-192x192.png"
+      },
+      {
         "Id": "bagimsiz",
         "Title": "Bağımsız Gazete",
         "Language": "tr",
+        "Weight": 2,
         "Url": "https://www.bagimsiz.com/rss",
         "ColumnistUrl": "https://www.bagimsiz.com/rss/makaleler",
         "ColumnistAuthorsUrl": "https://www.bagimsiz.com/yazarlar",
@@ -24,6 +35,7 @@
         "Id": "bugunkibris",
         "Title": "Bugün Kıbrıs",
         "Language": "tr",
+        "Weight": 4,
         "Url": "https://bugunkibris.com/feed/",
         "LogoUrl": "https://bugunkibris.com/images/apple-touch-icon-152x152.png"
       },
@@ -31,6 +43,7 @@
         "Id": "cyprusmail",
         "Title": "Cyprus Mail",
         "Language": "en",
+        "Weight": 4,
         "Url": "https://cyprus-mail.com/feed/",
         "ColumnistUrl": "https://cyprus-mail.com/category/opinion/feed/",
         "TechUrl": "https://cyprus-mail.com/category/technology/feed/",
@@ -38,37 +51,51 @@
         "LogoUrl": "https://cyprus-mail.com/apple-touch-icon-180x180.png"
       },
       {
+        "Id": "cyprustimes",
+        "Title": "Cyprus Times",
+        "Language": "el",
+        "Weight": 4,
+        "Url": "https://cyprustimes.com/feed/",
+        "LogoUrl": "https://cyprustimes.com/wp-content/uploads/2022/11/cyprustimes-logo-1.png"
+      },
+      {
         "Id": "cyprustoday",
         "Title": "Cyprus Today",
         "Language": "en",
+        "Weight": 2,
         "Url": "https://www.cyprustodayonline.com/rss/category/cyprus",
         "LogoUrl": "https://www.cyprustodayonline.com/uploads/logo/logo_5e6a36abc2b20.png"
-      },
-      {
-        "Id": "detaykibris",
-        "Title": "Detay Kıbrıs",
-        "Language": "tr",
-        "Url": "https://www.detaykibris.com/rss/",
-        "LogoUrl": "https://www.detaykibris.com/s/i/logo.png"
       },
       {
         "Id": "dialogos",
         "Title": "Dialogos",
         "Language": "el",
+        "Weight": 2,
         "Url": "https://dialogos.com.cy/feed/",
+        "ColumnistUrl": "https://dialogos.com.cy/category/arthra/feed/",
         "LogoUrl": "https://dialogos.com.cy/wp-content/uploads/2024/10/cropped-images1-400x400.jpg"
       },
       {
         "Id": "diyalog",
         "Title": "Diyalog",
         "Language": "tr",
+        "Weight": 4,
         "Url": "https://www.diyaloggazetesi.com/rss.php",
         "LogoUrl": "https://www.diyaloggazetesi.com/images/banner/hslogo_1_1.png"
+      },
+      {
+        "Id": "famagustanews",
+        "Title": "Famagusta News",
+        "Language": "el",
+        "Weight": 1,
+        "Url": "https://famagusta.news/feed/",
+        "LogoUrl": "https://media.famagusta.news/wp-content/uploads/2021/06/cropped-favicon-293x293.jpg"
       },
       {
         "Id": "financialmirror",
         "Title": "Financial Mirror",
         "Language": "en",
+        "Weight": 4,
         "Url": "https://www.financialmirror.com/feed/",
         "ColumnistUrl": "https://www.financialmirror.com/category/comment/feed/",
         "TechUrl": "https://www.financialmirror.com/tag/technology/feed/",
@@ -79,6 +106,7 @@
         "Id": "gazeddakibris",
         "Title": "Gazedda Kıbrıs",
         "Language": "tr",
+        "Weight": 2,
         "Url": "https://gazeddakibris.com/feed/",
         "ColumnistUrl": "https://gazeddakibris.com/category/yazarlar/feed/",
         "LogoUrl": "https://gazeddakibris.com/wp-content/uploads/2020/03/Gazedda_slider.png"
@@ -87,6 +115,7 @@
         "Id": "giynik",
         "Title": "Gıynık Gazetesi",
         "Language": "tr",
+        "Weight": 2,
         "Url": "https://giynikgazetesi.com/feed/",
         "LogoUrl": "https://www.giynikgazetesi.com/wp-content/uploads/2020/01/GIYNIKson.png"
       },
@@ -94,6 +123,7 @@
         "Id": "gundemkibris",
         "Title": "Gündem Kıbrıs",
         "Language": "tr",
+        "Weight": 2,
         "Url": "https://www.gundemkibris.com/rss",
         "ColumnistUrl": "https://www.gundemkibris.com/rss/makaleler",
         "ColumnistAuthorsUrl": "https://www.gundemkibris.com/yazarlar",
@@ -104,20 +134,15 @@
         "Id": "guneskibris",
         "Title": "Güneş Kıbrıs",
         "Language": "tr",
+        "Weight": 1,
         "Url": "https://www.guneskibris.com/rss",
-        "LogoUrl": "https://guneskibris.com/wp-content/uploads/2026/02/logogunes.png"
-      },
-      {
-        "Id": "haberalkibrisli",
-        "Title": "Haberal Kıbrıslı",
-        "Language": "tr",
-        "Url": "https://haberalkibrisli.net/feed/",
-        "LogoUrl": "https://haberalkibrisli.net/wp-content/uploads/2024/03/haberallogo.png"
+        "LogoUrl": "https://guneskibris.com/wp-content/uploads/2026/02/55.png"
       },
       {
         "Id": "halkinsesi",
         "Title": "Halkın Sesi",
         "Language": "tr",
+        "Weight": 4,
         "Url": "https://www.halkinsesikibris.com/rss",
         "ColumnistUrl": "https://www.halkinsesikibris.com/rss/makaleler",
         "ColumnistAuthorsUrl": "https://www.halkinsesikibris.com/yazarlar",
@@ -128,14 +153,25 @@
         "Id": "havadis",
         "Title": "Havadis",
         "Language": "tr",
+        "Weight": 4,
         "Url": "https://www.havadiskibris.com/feed/",
         "TechUrl": "https://www.havadiskibris.com/category/teknoloji/feed/",
         "LogoUrl": "https://www.havadiskibris.com/wp-content/uploads/2018/12/logonew.jpg"
       },
       {
+        "Id": "incyprus",
+        "Title": "In-Cyprus",
+        "Language": "en",
+        "Weight": 4,
+        "Url": "https://in-cyprus.philenews.com/feed/",
+        "ColumnistUrl": "https://in-cyprus.philenews.com/category/opinion/feed/",
+        "LogoUrl": "https://en.philenews.com/wp-content/uploads/2026/05/en-square_120.png"
+      },
+      {
         "Id": "kibrisgazetesi",
         "Title": "Kıbrıs Gazetesi",
         "Language": "tr",
+        "Weight": 4,
         "Url": "https://kibrisgazetesi.com/feed/",
         "ColumnistUrl": "https://kibrisgazetesi.com/yazar/feed/",
         "TechUrl": "https://kibrisgazetesi.com/category/teknoloji/feed/",
@@ -145,39 +181,23 @@
         "Id": "kibrisgenctv",
         "Title": "Kıbrıs Genç TV",
         "Language": "tr",
+        "Weight": 1,
         "Url": "https://www.kibrisgenctv.com/rss",
-        "ColumnistUrl": "https://www.kibrisgenctv.com/rss/makaleler",
-        "ColumnistAuthorsUrl": "https://www.kibrisgenctv.com/yazarlar",
         "LogoUrl": "https://kibrisgenctvcom.teimg.com/kibrisgenctv-com/uploads/2023/11/logo-190x90-01.png"
-      },
-      {
-        "Id": "kibrisgercek",
-        "Title": "Kıbrıs Gerçek",
-        "Language": "tr",
-        "Url": "https://www.kibrisgercek.com/rss",
-        "ColumnistUrl": "https://www.kibrisgercek.com/rss/makaleler",
-        "ColumnistAuthorsUrl": "https://www.kibrisgercek.com/yazarlar",
-        "TechUrl": "https://www.kibrisgercek.com/rss/teknoloji",
-        "LogoUrl": "https://kibrisgercekcom.teimg.com/kibrisgercek-com/uploads/2026/03/gercek-yeni-logo-beyaz.png"
       },
       {
         "Id": "kibrismanset",
         "Title": "Kıbrıs Manşet",
         "Language": "tr",
+        "Weight": 2,
         "Url": "https://www.kibrismanset.com/rss",
         "LogoUrl": "https://kibrismansetcom.teimg.com/kibrismanset-com/images/banner/km_site.jpg"
-      },
-      {
-        "Id": "kibrisobjektif",
-        "Title": "Kıbrıs Objektif",
-        "Language": "tr",
-        "Url": "https://www.kibrisobjektif.com/rss",
-        "LogoUrl": "https://www.kibrisobjektif.com/wp-content/uploads/2025/12/logoobjektif.webp"
       },
       {
         "Id": "kibristime",
         "Title": "Kıbrıs Time",
         "Language": "tr",
+        "Weight": 2,
         "Url": "https://www.kibristime.com/rss",
         "ColumnistUrl": "https://www.kibristime.com/rss/makaleler",
         "ColumnistAuthorsUrl": "https://www.kibristime.com/yazarlar",
@@ -187,20 +207,40 @@
         "Id": "lemesos",
         "Title": "Lemesos",
         "Language": "el",
+        "Weight": 1,
         "Url": "https://www.lemesosblog.com/feed/",
         "LogoUrl": "https://lemesosblog.com/wp-content/uploads/2022/11/logo-lemesosblog.png"
       },
       {
-        "Id": "londragazete",
-        "Title": "Londra Gazete",
-        "Language": "tr",
-        "Url": "https://londragazete.com/index.php/feed/",
-        "LogoUrl": "https://londragazete.com/wp-content/uploads/2025/10/logo-lg.png"
+        "Id": "limassoltoday",
+        "Title": "Limassol Today",
+        "Language": "el",
+        "Weight": 2,
+        "Url": "https://limassoltoday.com.cy/feed/",
+        "LogoUrl": "https://limassoltoday.com.cy/wp-content/uploads/2021/12/LimassolToday_120-1.png"
+      },
+      {
+        "Id": "nomisma",
+        "Title": "Nomisma",
+        "Language": "el",
+        "Weight": 2,
+        "Url": "https://nomisma.com.cy/feed/",
+        "LogoUrl": "https://nomisma.com.cy/wp-content/uploads/2020/09/fav-262x300.jpg"
+      },
+      {
+        "Id": "omegalive",
+        "Title": "OmegaLive",
+        "Language": "el",
+        "Weight": 4,
+        "Url": "https://www.omegalive.com.cy/feed/",
+        "ColumnistUrl": "https://omegalive.com.cy/category/apopseis/feed/",
+        "LogoUrl": "https://omegalive.com.cy/wp-content/uploads/2022/09/Favicon-512x512-1.png"
       },
       {
         "Id": "pafospress",
         "Title": "PafosPress",
         "Language": "el",
+        "Weight": 1,
         "Url": "https://pafospress.com/feed/",
         "LogoUrl": "https://pafospress.com/wp-content/uploads/2020/01/cropped-pafospress-icon-192x192.png"
       },
@@ -208,8 +248,9 @@
         "Id": "philenews",
         "Title": "Philenews",
         "Language": "el",
+        "Weight": 4,
         "Url": "https://www.philenews.com/feed/",
-        "ColumnistUrl": "https://www.philenews.com/apopsis/feed/",
+        "ColumnistUrl": "https://www.philenews.com/wp-json/wp/v2/posts?categories=440,437&per_page=20&_embed=1",
         "TechUrl": "https://www.philenews.com/oikonomia/epicheiriseis/feed/",
         "LogoUrl": "https://www.philenews.com/wp-content/themes/philenews/assets/images/favicons/transparent/apple-icon-152x152.png"
       },
@@ -217,13 +258,16 @@
         "Id": "politis",
         "Title": "Politis",
         "Language": "el",
+        "Weight": 4,
         "Url": "https://www.politis.com.cy/feed/",
+        "ColumnistUrl": "https://www.politis.com.cy/feed/apopseis",
         "LogoUrl": "https://www.politis.com.cy/images/politis_logo_new.webp"
       },
       {
         "Id": "politisen",
         "Title": "Politis (English)",
         "Language": "en",
+        "Weight": 2,
         "Url": "https://en.politis.com.cy/feed/",
         "LogoUrl": "https://www.politis.com.cy/images/politis_en_logo.webp"
       },
@@ -231,6 +275,7 @@
         "Id": "sigmalive",
         "Title": "Sigmalive",
         "Language": "el",
+        "Weight": 4,
         "Url": "https://www.sigmalive.com/rss",
         "ColumnistUrl": "https://www.sigmalive.com/rss/opinions",
         "LogoUrl": "https://www.sigmalive.com/images/sigmalive_logo_new.webp"
@@ -239,6 +284,7 @@
         "Id": "tothemaonline",
         "Title": "To Thema Online",
         "Language": "el",
+        "Weight": 2,
         "Url": "https://www.tothemaonline.com/rss",
         "LogoUrl": "https://www.tothemaonline.com/img/apple-touch-icon.png"
       },
@@ -246,6 +292,7 @@
         "Id": "tvine",
         "Title": "T-Vine",
         "Language": "en",
+        "Weight": 1,
         "Url": "https://www.t-vine.com/feed",
         "LogoUrl": "https://www.t-vine.com/front/assets/images/Tvine-web-logo.png"
       },
@@ -253,6 +300,7 @@
         "Id": "vatan",
         "Title": "Vatan Gazetesi",
         "Language": "tr",
+        "Weight": 2,
         "Url": "https://www.arti392.com/rss",
         "ColumnistUrl": "https://www.arti392.com/rss/makaleler",
         "ColumnistAuthorsUrl": "https://www.arti392.com/yazarlar",
@@ -263,6 +311,7 @@
         "Id": "yenicag",
         "Title": "Yeniçağ",
         "Language": "tr",
+        "Weight": 1,
         "Url": "https://www.ykp.org.cy/feed/",
         "LogoUrl": "https://www.ykp.org.cy/wp-content/uploads/2018/04/ykp-544-180-400x133.jpg"
       },
@@ -270,6 +319,7 @@
         "Id": "yeniduzen",
         "Title": "Yenidüzen",
         "Language": "tr",
+        "Weight": 4,
         "Url": "https://www.yeniduzen.com/rss",
         "LogoUrl": "https://www.yeniduzen.com/s/i/logo.png"
       }

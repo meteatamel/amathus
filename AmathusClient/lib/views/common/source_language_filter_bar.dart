@@ -1535,59 +1535,42 @@ class TopicBadgePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        Constants.languageNotifier,
-        Constants.selectedTopicNotifier,
-      ]),
-      builder: (context, _) {
+    return ValueListenableBuilder<String>(
+      valueListenable: Constants.languageNotifier,
+      builder: (context, _, __) {
         final norm = Constants.normalizeTopic(topicCode) ?? 'society';
-        final isSelected = Constants.selectedTopicNotifier.value == norm;
         final (bg, fg, border) = topicColorsFor(norm);
         final label = Constants.topicLabelFor(norm);
         final iconData = topicIconFor(norm, selected: true);
 
-        return Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () {
-              if (isSelected) {
-                Constants.setSelectedTopic('all');
-              } else {
-                Constants.setSelectedTopic(norm);
-              }
-            },
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+          decoration: BoxDecoration(
+            color: bg,
             borderRadius: BorderRadius.circular(8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: isSelected ? fg : border,
-                  width: isSelected ? 1.3 : 1.0,
+            border: Border.all(
+              color: border,
+              width: 1.0,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                iconData,
+                size: 13.5,
+                color: fg,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: fg,
                 ),
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    iconData,
-                    size: 13.5,
-                    color: fg,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: fg,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            ],
           ),
         );
       },
@@ -1647,7 +1630,10 @@ class ColumnistBadgePill extends StatelessWidget {
 }
 
 class UnifiedNewsFilterBar extends StatelessWidget {
+  final Widget? leadingWidget;
+  final bool showSourceFilter;
   final bool showNewspaperSelector;
+  final bool showTopicChips;
   final Map<String, int>? countsBySource;
   final Map<String, int>? countsByNewspaper;
   final Map<String, int>? countsByTopic;
@@ -1655,7 +1641,10 @@ class UnifiedNewsFilterBar extends StatelessWidget {
 
   const UnifiedNewsFilterBar({
     super.key,
+    this.leadingWidget,
+    this.showSourceFilter = true,
     this.showNewspaperSelector = false,
+    this.showTopicChips = true,
     this.countsBySource,
     this.countsByNewspaper,
     this.countsByTopic,
@@ -1699,39 +1688,56 @@ class UnifiedNewsFilterBar extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      _SourcesTriggerPill(
-                        showNewspaperSelector: showNewspaperSelector,
-                        showTopicsInSheet: true,
-                        countsBySource: countsBySource,
-                        countsByNewspaper: countsByNewspaper,
-                        countsByTopic: countsByTopic,
-                        allowedNewspaperIdsListenable:
-                            allowedNewspaperIdsListenable,
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        width: 1,
-                        height: 20,
-                        color: const Color(0xFFE2E8F0),
-                      ),
-                      const SizedBox(width: 8),
-                      for (var i = 0; i < visibleCodes.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 5),
-                        _TopicChipButton(
-                          topicCode: visibleCodes[i],
-                          selected: selectedTopic == visibleCodes[i],
-                          count: null,
-                          showLabel: true,
-                          onTap: () {
-                            final code = visibleCodes[i];
-                            if (selectedTopic == code && code != 'all') {
-                              Constants.setSelectedTopic('all');
-                            } else {
-                              Constants.setSelectedTopic(code);
-                            }
-                          },
-                        ),
+                      if (leadingWidget != null) ...[
+                        leadingWidget!,
+                        if (showSourceFilter || showTopicChips) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            width: 1,
+                            height: 20,
+                            color: const Color(0xFFE2E8F0),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
                       ],
+                      if (showSourceFilter) ...[
+                        _SourcesTriggerPill(
+                          showNewspaperSelector: showNewspaperSelector,
+                          showTopicsInSheet: showTopicChips,
+                          countsBySource: countsBySource,
+                          countsByNewspaper: countsByNewspaper,
+                          countsByTopic: countsByTopic,
+                          allowedNewspaperIdsListenable:
+                              allowedNewspaperIdsListenable,
+                        ),
+                        if (showTopicChips) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            width: 1,
+                            height: 20,
+                            color: const Color(0xFFE2E8F0),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                      ],
+                      if (showTopicChips)
+                        for (var i = 0; i < visibleCodes.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 5),
+                          _TopicChipButton(
+                            topicCode: visibleCodes[i],
+                            selected: selectedTopic == visibleCodes[i],
+                            count: null,
+                            showLabel: true,
+                            onTap: () {
+                              final code = visibleCodes[i];
+                              if (selectedTopic == code && code != 'all') {
+                                Constants.setSelectedTopic('all');
+                              } else {
+                                Constants.setSelectedTopic(code);
+                              }
+                            },
+                          ),
+                        ],
                     ],
                   ),
                 ),
@@ -1744,136 +1750,55 @@ class UnifiedNewsFilterBar extends StatelessWidget {
   }
 }
 
-class UnifiedColumnsFilterBar extends StatelessWidget {
+class TopModeSegmentedControl extends StatelessWidget {
   final ValueNotifier<String> modeNotifier;
-  final bool showNewspaperSelector;
-  final ValueListenable<Set<String>?>? allowedNewspaperIdsListenable;
-  final ValueListenable<List<FeedItem>>? itemsListenable;
-  final Map<String, int>? countsBySource;
-  final Map<String, int>? countsByNewspaper;
 
-  const UnifiedColumnsFilterBar({
-    super.key,
-    required this.modeNotifier,
-    this.showNewspaperSelector = false,
-    this.allowedNewspaperIdsListenable,
-    this.itemsListenable,
-    this.countsBySource,
-    this.countsByNewspaper,
-  });
+  const TopModeSegmentedControl({super.key, required this.modeNotifier});
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: Listenable.merge([
-        Constants.languageNotifier,
-        Constants.sourceLanguageNotifier,
-        Constants.selectedFeedIdNotifier,
-        Constants.selectedColumnistNotifier,
-        Constants.hiddenFeedsNotifier,
         modeNotifier,
+        Constants.languageNotifier,
       ]),
       builder: (context, _) {
-        final isTopMode = modeNotifier.value != 'latest';
+        final isStories = modeNotifier.value != 'columns';
+        const activeNavy = Color(0xFF0F2942);
 
         return Container(
-          width: double.infinity,
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            border: Border(
-              bottom: BorderSide(color: Color(0xFFE2E8F0), width: 1),
-            ),
+          padding: const EdgeInsets.all(2.5),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: const Color(0xFFCBD5E1)),
           ),
-          child: Align(
-            alignment: Alignment.center,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 860),
-              child: ScrollConfiguration(
-                behavior: const _HorizontalChipScrollBehavior(),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 7,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _SourcesTriggerPill(
-                        showNewspaperSelector: showNewspaperSelector,
-                        showTopicsInSheet: false,
-                        countsBySource: countsBySource,
-                        countsByNewspaper: countsByNewspaper,
-                        allowedNewspaperIdsListenable:
-                            allowedNewspaperIdsListenable,
-                      ),
-                      const SizedBox(width: 8),
-                      Container(
-                        width: 1,
-                        height: 20,
-                        color: const Color(0xFFE2E8F0),
-                      ),
-                      const SizedBox(width: 8),
-                      _ColumnsModeSegmentedControl(
-                        modeNotifier: modeNotifier,
-                      ),
-                      if (!isTopMode && itemsListenable != null) ...[
-                        const SizedBox(width: 6),
-                        ColumnistDropdownSelector(
-                          itemsListenable: itemsListenable!,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _buildSegment(
+                icon: isStories
+                    ? Icons.auto_awesome_rounded
+                    : Icons.auto_awesome_outlined,
+                label: Constants.OVERVIEW,
+                selected: isStories,
+                activeNavy: activeNavy,
+                onTap: () => modeNotifier.value = 'stories',
               ),
-            ),
+              const SizedBox(width: 2),
+              _buildSegment(
+                icon: !isStories
+                    ? Icons.edit_note_rounded
+                    : Icons.edit_note_outlined,
+                label: Constants.TOP_COLUMNS,
+                selected: !isStories,
+                activeNavy: activeNavy,
+                onTap: () => modeNotifier.value = 'columns',
+              ),
+            ],
           ),
         );
       },
-    );
-  }
-}
-
-class _ColumnsModeSegmentedControl extends StatelessWidget {
-  final ValueNotifier<String> modeNotifier;
-
-  const _ColumnsModeSegmentedControl({required this.modeNotifier});
-
-  @override
-  Widget build(BuildContext context) {
-    final isTop = modeNotifier.value != 'latest';
-    const activeNavy = Color(0xFF0F2942);
-
-    return Container(
-      padding: const EdgeInsets.all(2.5),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF1F5F9),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: const Color(0xFFCBD5E1)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildSegment(
-            icon: isTop
-                ? Icons.auto_awesome_rounded
-                : Icons.auto_awesome_outlined,
-            label: Constants.TOP_COLUMNS,
-            selected: isTop,
-            activeNavy: activeNavy,
-            onTap: () => modeNotifier.value = 'top',
-          ),
-          const SizedBox(width: 2),
-          _buildSegment(
-            icon: !isTop ? Icons.schedule_rounded : Icons.schedule_outlined,
-            label: Constants.LATEST_COLUMNS,
-            selected: !isTop,
-            activeNavy: activeNavy,
-            onTap: () => modeNotifier.value = 'latest',
-          ),
-        ],
-      ),
     );
   }
 
@@ -1918,6 +1843,88 @@ class _ColumnsModeSegmentedControl extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class UnifiedColumnsFilterBar extends StatelessWidget {
+  final bool showNewspaperSelector;
+  final ValueListenable<Set<String>?>? allowedNewspaperIdsListenable;
+  final ValueListenable<List<FeedItem>>? itemsListenable;
+  final Map<String, int>? countsBySource;
+  final Map<String, int>? countsByNewspaper;
+
+  const UnifiedColumnsFilterBar({
+    super.key,
+    this.showNewspaperSelector = true,
+    this.allowedNewspaperIdsListenable,
+    this.itemsListenable,
+    this.countsBySource,
+    this.countsByNewspaper,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        Constants.languageNotifier,
+        Constants.sourceLanguageNotifier,
+        Constants.selectedFeedIdNotifier,
+        Constants.selectedColumnistNotifier,
+        Constants.hiddenFeedsNotifier,
+      ]),
+      builder: (context, _) {
+        return Container(
+          width: double.infinity,
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            border: Border(
+              bottom: BorderSide(color: Color(0xFFE2E8F0), width: 1),
+            ),
+          ),
+          child: Align(
+            alignment: Alignment.center,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 860),
+              child: ScrollConfiguration(
+                behavior: const _HorizontalChipScrollBehavior(),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _SourcesTriggerPill(
+                        showNewspaperSelector: showNewspaperSelector,
+                        showTopicsInSheet: false,
+                        countsBySource: countsBySource,
+                        countsByNewspaper: countsByNewspaper,
+                        allowedNewspaperIdsListenable:
+                            allowedNewspaperIdsListenable,
+                      ),
+                      if (itemsListenable != null) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 1,
+                          height: 20,
+                          color: const Color(0xFFE2E8F0),
+                        ),
+                        const SizedBox(width: 8),
+                        ColumnistDropdownSelector(
+                          itemsListenable: itemsListenable!,
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -2121,6 +2128,34 @@ class _SourcesTriggerPillState extends State<_SourcesTriggerPill> {
   }
 }
 
+Map<String, int>? computeSourceLanguageCountsFromFeeds(
+  Iterable<Feed> feeds, {
+  Set<String>? allowedIds,
+}) {
+  final counts = <String, int>{
+    'all': 0,
+    'el': 0,
+    'tr': 0,
+    'en': 0,
+  };
+  final seenIds = <String>{};
+  for (final f in feeds) {
+    final normId = f.id.trim().toLowerCase();
+    if (normId.isEmpty || !Constants.isFeedVisible(normId)) continue;
+    if (allowedIds != null &&
+        allowedIds.isNotEmpty &&
+        !allowedIds.contains(normId)) {
+      continue;
+    }
+    if (!seenIds.add(normId)) continue;
+    final lang = Constants.resolveFeedLanguage(normId, f.language);
+    counts[lang] = (counts[lang] ?? 0) + 1;
+  }
+  if (seenIds.isEmpty) return null;
+  counts['all'] = seenIds.length;
+  return counts;
+}
+
 class _SourcesFilterBottomSheet extends StatelessWidget {
   final List<Feed> feeds;
   final bool showNewspaperSelector;
@@ -2169,6 +2204,11 @@ class _SourcesFilterBottomSheet extends StatelessWidget {
         ];
 
         final allowedIds = allowedNewspaperIdsListenable?.value;
+        final effectiveCountsBySource = countsBySource ??
+            computeSourceLanguageCountsFromFeeds(
+              feeds,
+              allowedIds: allowedIds,
+            );
         final visibleFeeds = feeds.where((f) {
           final normId = f.id.trim().toLowerCase();
           if (!Constants.matchesSourceLanguageOnly(f.id, f.language)) {
@@ -2305,8 +2345,8 @@ class _SourcesFilterBottomSheet extends StatelessWidget {
                                     label: opt.$2,
                                     selected: selectedFeedId == null &&
                                         selectedLang == opt.$1,
-                                    count: countsBySource != null
-                                        ? countsBySource![opt.$1]
+                                    count: effectiveCountsBySource != null
+                                        ? effectiveCountsBySource[opt.$1]
                                         : null,
                                   ),
                               ],

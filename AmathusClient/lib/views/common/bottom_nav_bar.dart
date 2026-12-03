@@ -78,7 +78,7 @@ class AppBottomNavigationBar extends StatelessWidget {
                         child: _BottomNavTabButton(
                           icon: Icons.auto_awesome_outlined,
                           activeIcon: Icons.auto_awesome_rounded,
-                          label: Constants.OVERVIEW,
+                          label: Constants.TOP_TAB_LABEL,
                           selected: activeTab == 0,
                           onTap: () => _onTapTab(context, 0, activeTab),
                         ),
@@ -96,7 +96,7 @@ class AppBottomNavigationBar extends StatelessWidget {
                         child: _BottomNavTabButton(
                           icon: Icons.edit_note_outlined,
                           activeIcon: Icons.edit_note_rounded,
-                          label: Constants.COLUMNISTS,
+                          label: Constants.LATEST_COLUMNS,
                           selected: activeTab == 2,
                           onTap: () => _onTapTab(context, 2, activeTab),
                         ),

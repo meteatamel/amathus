@@ -15,6 +15,15 @@ class FeedItemListTile extends StatelessWidget {
 
   const FeedItemListTile({super.key, required this.item});
 
+  void _openItem(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => FeedItemView(item: item),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final resolvedImage = Constants.resolveImageUrl(item.imageUrl);
@@ -22,7 +31,6 @@ class FeedItemListTile extends StatelessWidget {
       item.publishDate,
       locale: Constants.currentLanguage,
     );
-    final sourceTitle = item.feed?.title ?? '';
     final sourceLang = Constants.resolveFeedLanguage(
       item.feed?.id,
       item.feed?.language,
@@ -54,54 +62,34 @@ class FeedItemListTile extends StatelessWidget {
           color: Colors.white,
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => FeedItemView(item: item),
-                ),
-              );
-            },
+            onTap: () => _openItem(context),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 10, 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ValueListenableBuilder<bool>(
-                    valueListenable:
-                        TranslateController.loadingNotifier(item),
-                    builder: (context, isLoading, _) {
-                      if (isLoading) {
-                        return const Padding(
-                          padding: EdgeInsets.only(bottom: 6),
-                          child: Align(
-                            alignment: Alignment.centerRight,
-                            child: SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Color(0xFF0F2942),
-                              ),
-                            ),
-                          ),
-                        );
-                      }
-                      if (activeLang == null || activeLang == sourceLang) {
-                        return const SizedBox.shrink();
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: SourceAndTranslationBadges(
-                            sourceLang: sourceLang,
-                            activeTranslationLang: activeLang,
-                            compact: true,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        const Spacer(),
+                        Icon(
+                          Icons.schedule_rounded,
+                          size: 13,
+                          color: Colors.blueGrey.shade500,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          time,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.blueGrey.shade600,
                           ),
                         ),
-                      );
-                    },
+                      ],
+                    ),
                   ),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -180,7 +168,7 @@ class FeedItemListTile extends StatelessWidget {
                   const SizedBox(height: 8),
                   Row(
                     children: [
-                      if (item.feed != null) ...[
+                      if (item.feed != null)
                         Tooltip(
                           message: item.feed!.title,
                           child: Material(
@@ -188,11 +176,7 @@ class FeedItemListTile extends StatelessWidget {
                             borderRadius: BorderRadius.circular(8),
                             child: InkWell(
                               borderRadius: BorderRadius.circular(8),
-                              onTap: () => Constants.selectNewspaperFilter(
-                                item.feed!.id,
-                                isColumnist: item.isColumnist,
-                                toggleIfSame: true,
-                              ),
+                              onTap: () => _openItem(context),
                               child: FeedImage(
                                 item: item.feed,
                                 width: 68,
@@ -202,21 +186,36 @@ class FeedItemListTile extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 10),
-                      ],
-                      Expanded(
-                        child: Text(
-                          sourceTitle.isNotEmpty
-                              ? '$sourceTitle • $time'
-                              : time,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.blueGrey.shade600,
-                          ),
-                        ),
+                      const Spacer(),
+                      ValueListenableBuilder<bool>(
+                        valueListenable:
+                            TranslateController.loadingNotifier(item),
+                        builder: (context, isLoading, _) {
+                          if (isLoading) {
+                            return const Padding(
+                              padding: EdgeInsets.only(right: 8),
+                              child: SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Color(0xFF0F2942),
+                                ),
+                              ),
+                            );
+                          }
+                          if (activeLang == null || activeLang == sourceLang) {
+                            return const SizedBox.shrink();
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: SourceAndTranslationBadges(
+                              sourceLang: sourceLang,
+                              activeTranslationLang: activeLang,
+                              compact: true,
+                            ),
+                          );
+                        },
                       ),
                       ShareIconButton(item: item, compact: true),
                     ],

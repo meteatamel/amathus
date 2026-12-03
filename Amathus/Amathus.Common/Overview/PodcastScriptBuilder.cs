@@ -18,8 +18,93 @@ using System.Text.RegularExpressions;
 
 namespace Amathus.Common.Overview
 {
+    public enum PodcastSegment
+    {
+        Common = 0,
+        South = 1,
+        North = 2,
+        World = 3
+    }
+
     public static class PodcastScriptBuilder
     {
+        private static readonly HashSet<string> NorthEnglishFeedIds = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "cyprustoday",
+            "tvine"
+        };
+
+        public static string GetSourceRegionLabel(string feedId, string feedLanguage)
+        {
+            var normalizedLang = feedLanguage?.Trim().ToLowerInvariant();
+            var normalizedId = feedId?.Trim();
+
+            if (normalizedLang == "tr" || (!string.IsNullOrEmpty(normalizedId) && NorthEnglishFeedIds.Contains(normalizedId)))
+            {
+                return "North";
+            }
+
+            if (normalizedLang == "el" || normalizedLang == "en")
+            {
+                return "South";
+            }
+
+            return null;
+        }
+
+        public static PodcastSegment ClassifyStorySegment(OverviewStory story)
+        {
+            if (story == null)
+            {
+                return PodcastSegment.Common;
+            }
+
+            if (string.Equals(story.Topic, "world", StringComparison.OrdinalIgnoreCase))
+            {
+                return PodcastSegment.World;
+            }
+
+            bool hasNorth = false;
+            bool hasSouth = false;
+
+            if (story.Sources != null)
+            {
+                foreach (var source in story.Sources)
+                {
+                    if (source == null)
+                    {
+                        continue;
+                    }
+
+                    var region = GetSourceRegionLabel(source.FeedId, source.FeedLanguage);
+                    if (region == "North")
+                    {
+                        hasNorth = true;
+                    }
+                    else if (region == "South")
+                    {
+                        hasSouth = true;
+                    }
+                }
+            }
+
+            if (hasNorth && hasSouth)
+            {
+                return PodcastSegment.Common;
+            }
+
+            if (hasSouth)
+            {
+                return PodcastSegment.South;
+            }
+
+            if (hasNorth)
+            {
+                return PodcastSegment.North;
+            }
+
+            return PodcastSegment.Common;
+        }
         public static string ResolveEdition(DateTime? utcNow = null, string requestedEdition = null)
         {
             if (!string.IsNullOrWhiteSpace(requestedEdition))
@@ -63,6 +148,66 @@ namespace Amathus.Common.Overview
         private static readonly Regex EnglishCommonWordsRegex = new(@"\b(the|and|to|of|in|is|are|was|were|for|with|on|that|this|we|our|from|as|at|by|about|into|over|after)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex LatinLongPhraseRegex = new(@"(?:[A-Za-zÀ-ÖØ-öø-ÿğĞşŞıİçÇöÖüÜ]{3,}\s+){5,}[A-Za-zÀ-ÖØ-öø-ÿğĞşŞıİçÇöÖüÜ]{3,}", RegexOptions.Compiled);
         private static readonly Regex LegacyPhraseRegex = new(@"(Grab a coffee and settle in|Yeah,\s*totally|across the island right now)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex TurkishFillerRegex = new(@"(?<![\p{L}])kesinlikle(?![\p{L}])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex EnglishFillerRegex = new(@"(?<![\p{L}])(absolutely|definitely|indeed)(?![\p{L}])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex GreekFillerRegex = new(@"(?<![\p{L}])(σίγουρα|απολύτως)(?![\p{L}])", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        public static bool HasExcessiveRepetitiveFillers(List<PodcastDialogueTurn> turns, int maxRepeatsPerWord = 2)
+        {
+            if (turns == null || turns.Count == 0)
+            {
+                return false;
+            }
+
+            int trKesinlikle = 0;
+            var enCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var elCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var turn in turns)
+            {
+                if (turn == null)
+                {
+                    continue;
+                }
+
+                if (!string.IsNullOrWhiteSpace(turn.TextTr))
+                {
+                    trKesinlikle += TurkishFillerRegex.Matches(turn.TextTr).Count;
+                    if (trKesinlikle > maxRepeatsPerWord)
+                    {
+                        return true;
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(turn.TextEn))
+                {
+                    foreach (Match m in EnglishFillerRegex.Matches(turn.TextEn))
+                    {
+                        var key = m.Value.ToLowerInvariant();
+                        enCounts[key] = enCounts.TryGetValue(key, out var c) ? c + 1 : 1;
+                        if (enCounts[key] > maxRepeatsPerWord)
+                        {
+                            return true;
+                        }
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(turn.TextEl))
+                {
+                    foreach (Match m in GreekFillerRegex.Matches(turn.TextEl))
+                    {
+                        var key = m.Value.ToLowerInvariant();
+                        elCounts[key] = elCounts.TryGetValue(key, out var c) ? c + 1 : 1;
+                        if (elCounts[key] > maxRepeatsPerWord)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+
+            return false;
+        }
 
         public static bool HasMixedOrUntranslatedTurns(List<PodcastDialogueTurn> turns)
         {
@@ -107,8 +252,13 @@ namespace Amathus.Common.Overview
                 }
             }
 
-            // Also rebuild if the script still uses legacy repetitive template phrases
+            // Also rebuild if the script still uses legacy repetitive template phrases or overuses filler words
             if (turns.Any(t => t != null && LegacyPhraseRegex.IsMatch(t.TextEn ?? string.Empty)))
+            {
+                return true;
+            }
+
+            if (HasExcessiveRepetitiveFillers(turns))
             {
                 return true;
             }
@@ -123,41 +273,88 @@ namespace Amathus.Common.Overview
                 return new List<OverviewStory>();
             }
 
+            var indexedStories = stories
+                .Where(s => s != null)
+                .Select((story, index) => (Story: story, OriginalIndex: index, Segment: ClassifyStorySegment(story)))
+                .ToList();
+
+            if (indexedStories.Count == 0)
+            {
+                return new List<OverviewStory>();
+            }
+
             if (columnistsOnly)
             {
-                return stories.Take(8).ToList();
+                return indexedStories
+                    .Take(8)
+                    .OrderBy(x => (int)x.Segment)
+                    .ThenBy(x => x.OriginalIndex)
+                    .Select(x => x.Story)
+                    .ToList();
             }
 
-            var cyprusStories = stories
-                .Where(s => !string.Equals(s?.Topic, "world", StringComparison.OrdinalIgnoreCase))
-                .ToList();
-            var worldStories = stories
-                .Where(s => string.Equals(s?.Topic, "world", StringComparison.OrdinalIgnoreCase))
-                .ToList();
+            var commonStories = indexedStories.Where(x => x.Segment == PodcastSegment.Common).ToList();
+            var southStories = indexedStories.Where(x => x.Segment == PodcastSegment.South).ToList();
+            var northStories = indexedStories.Where(x => x.Segment == PodcastSegment.North).ToList();
+            var worldStories = indexedStories.Where(x => x.Segment == PodcastSegment.World).ToList();
 
-            if (worldStories.Count == 0)
+            int maxTotal = Math.Min(8, indexedStories.Count);
+            int worldReserve = Math.Min(2, worldStories.Count);
+            int cyprusBudget = Math.Max(0, maxTotal - worldReserve);
+
+            var selected = new List<(OverviewStory Story, int OriginalIndex, PodcastSegment Segment)>();
+            var selectedIndices = new HashSet<int>();
+
+            void TryAdd((OverviewStory Story, int OriginalIndex, PodcastSegment Segment) entry)
             {
-                return stories.Take(8).ToList();
-            }
-
-            var selected = new List<OverviewStory>();
-            selected.AddRange(cyprusStories.Take(6));
-            int worldTarget = Math.Clamp(8 - selected.Count, 2, 8);
-            selected.AddRange(worldStories.Take(worldTarget));
-
-            if (selected.Count < 8)
-            {
-                foreach (var s in stories)
+                if (selectedIndices.Add(entry.OriginalIndex))
                 {
-                    if (selected.Count >= 8) break;
-                    if (!selected.Contains(s))
-                    {
-                        selected.Add(s);
-                    }
+                    selected.Add(entry);
                 }
             }
 
-            return selected.Take(8).ToList();
+            // First pass: balanced representation across Common, South, and North (up to 2 per segment)
+            foreach (var bucket in new[] { commonStories, southStories, northStories })
+            {
+                foreach (var entry in bucket.Take(2))
+                {
+                    if (selected.Count >= cyprusBudget)
+                    {
+                        break;
+                    }
+                    TryAdd(entry);
+                }
+            }
+
+            // Second pass: fill any remaining Cyprus slots in original priority order
+            if (selected.Count < cyprusBudget)
+            {
+                foreach (var entry in indexedStories.Where(x => x.Segment != PodcastSegment.World))
+                {
+                    if (selected.Count >= cyprusBudget)
+                    {
+                        break;
+                    }
+                    TryAdd(entry);
+                }
+            }
+
+            // Fill remaining slots (at least up to 2 when available, or more if fewer Cyprus stories exist) with World stories
+            foreach (var entry in worldStories)
+            {
+                if (selected.Count >= maxTotal)
+                {
+                    break;
+                }
+                TryAdd(entry);
+            }
+
+            // Enforce strict 4-segment order: Common -> South -> North -> World (skipping empty segments gracefully)
+            return selected
+                .OrderBy(x => (int)x.Segment)
+                .ThenBy(x => x.OriginalIndex)
+                .Select(x => x.Story)
+                .ToList();
         }
 
         public static bool EnsurePodcastPopulated(NewsOverview overview, string requestedEdition = null, bool forceRebuild = false)
@@ -254,10 +451,16 @@ namespace Amathus.Common.Overview
                 TextEn = BuildOpeningHostBEn(stories, variant)
             });
 
-            // Story-by-story two-host conversation
+            // Story-by-story two-host conversation in strict regional order:
+            // (1) Common (north & south) -> (2) South -> (3) North -> (4) World
+            PodcastSegment? previousSegment = null;
             for (int i = 0; i < stories.Count; i++)
             {
                 var story = stories[i];
+                var segment = ClassifyStorySegment(story);
+                bool isFirstInSegment = previousSegment != segment;
+                previousSegment = segment;
+
                 bool hostALeads = (i % 2 == 0);
                 var leadSpeaker = hostALeads ? "A" : "B";
                 var followSpeaker = hostALeads ? "B" : "A";
@@ -270,9 +473,9 @@ namespace Amathus.Common.Overview
                     SpeakerNameEl = string.Empty,
                     SpeakerNameTr = string.Empty,
                     SpeakerNameEn = string.Empty,
-                    TextEl = BuildStoryLeadEl(story, i),
-                    TextTr = BuildStoryLeadTr(story, i),
-                    TextEn = BuildStoryLeadEn(story, i)
+                    TextEl = BuildStoryLeadEl(story, i, segment, isFirstInSegment),
+                    TextTr = BuildStoryLeadTr(story, i, segment, isFirstInSegment),
+                    TextEn = BuildStoryLeadEn(story, i, segment, isFirstInSegment)
                 });
 
                 turns.Add(new PodcastDialogueTurn
@@ -501,15 +704,22 @@ namespace Amathus.Common.Overview
                 .Where(h => !string.IsNullOrWhiteSpace(h))
                 .ToList();
 
+            var leadIn = variant switch
+            {
+                0 => "Bugün konuşacak çok şey var.",
+                1 => "Oldukça hareketli bir gündem bizi bekliyor.",
+                _ => "Bugün ele alacağımız önemli başlıklar var."
+            };
+
             if (extraClauses.Count == 2)
             {
-                return $"Kesinlikle, bugün konuşacak çok şey var. Ayrıca {extraClauses[0]} ile ilgili gelişmeleri ve {extraClauses[1]} konusunu da ele alacağız. Hadi ilk konuyla sohbete başlayalım.";
+                return $"{leadIn} Ayrıca {extraClauses[0]} ile ilgili gelişmeleri ve {extraClauses[1]} konusunu da ele alacağız. Hadi ilk konuyla sohbete başlayalım.";
             }
             if (extraClauses.Count == 1)
             {
-                return $"Kesinlikle, gündem oldukça yoğun. Bu arada {extraClauses[0]} konusuna da değineceğiz. Hadi ilk gelişmeyle başlayalım.";
+                return $"{leadIn} Bu arada {extraClauses[0]} konusuna da değineceğiz. Hadi ilk gelişmeyle başlayalım.";
             }
-            return "Hadi gelin öne çıkan gelişmeleri tek tek konuşmaya başlayalım.";
+            return $"{leadIn} Hadi gelin öne çıkan gelişmeleri tek tek konuşmaya başlayalım.";
         }
 
         private static string BuildOpeningHostBEn(List<OverviewStory> stories, int variant)
@@ -522,7 +732,7 @@ namespace Amathus.Common.Overview
             var leadIn = variant switch
             {
                 0 => "There is plenty to unpack today.",
-                1 => "It's a busy news cycle for sure.",
+                1 => "It's a busy news cycle today.",
                 _ => "Lots of important developments to get through."
             };
 
@@ -537,21 +747,37 @@ namespace Amathus.Common.Overview
             return $"{leadIn} Let's dive right in and unpack each story one by one.";
         }
 
-        private static string BuildStoryLeadEl(OverviewStory story, int index)
+        private static string BuildStoryLeadEl(OverviewStory story, int index, PodcastSegment segment, bool isFirstInSegment)
         {
-            var transitions = new[]
+            string intro;
+            if (isFirstInSegment)
             {
-                "Ας ξεκινήσουμε λοιπόν με το θέμα που βρίσκεται στην πρώτη γραμμή σήμερα.",
-                "Περνώντας τώρα στο επόμενο θέμα, έχουμε μια εξέλιξη που συζητιέται έντονα.",
-                "Ας δούμε τώρα τι συμβαίνει σε ένα άλλο μέτωπο της επικαιρότητας.",
-                "Συνεχίζοντας την κουβέντα μας, υπάρχει μια ακόμη υπόθεση που ξεχωρίζει.",
-                "Ένα άλλο ζήτημα που απασχολεί τις σημερινές συζητήσεις έχει επίσης μεγάλο ενδιαφέρον.",
-                "Ας στρέψουμε τώρα την προσοχή μας στην επόμενη ιστορία της ημέρας.",
-                "Περνώντας τώρα στη διεθνή επικαιρότητα, ας δούμε μια εξέλιξη που ξεχωρίζει στον κόσμο σήμερα.",
-                "Και για το κλείσιμο της σημερινής μας ανασκόπησης, ας δούμε το τελευταίο μας θέμα."
-            };
+                intro = segment switch
+                {
+                    PodcastSegment.Common => "Ας ξεκινήσουμε με τις ειδήσεις που απασχολούν σήμερα τόσο τον βορρά όσο και τον νότο της Κύπρου.",
+                    PodcastSegment.South => index == 0
+                        ? "Ας ξεκινήσουμε σήμερα με τις βασικές εξελίξεις από τον νότο της Κύπρου."
+                        : "Περνώντας τώρα στις ειδήσεις από τον νότο, υπάρχει μια σημαντική εξέλιξη που ξεχωρίζει.",
+                    PodcastSegment.North => index == 0
+                        ? "Ας ξεκινήσουμε σήμερα με τις κύριες εξελίξεις από τον βορρά."
+                        : "Στρέφοντας τώρα την προσοχή μας στις εξελίξεις στον βορρά, ας δούμε τι συζητιέται εκεί.",
+                    _ => index == 0
+                        ? "Ας ξεκινήσουμε με τις σημαντικότερες διεθνείς εξελίξεις από τον κόσμο σήμερα."
+                        : "Περνώντας τώρα από την Κύπρο στη διεθνή επικαιρότητα, ας δούμε μια εξέλιξη που ξεχωρίζει στον κόσμο."
+                };
+            }
+            else
+            {
+                var continuations = new[]
+                {
+                    "Παραμένοντας στο ίδιο πλαίσιο, υπάρχει ακόμη μία εξέλιξη που συζητιέται έντονα.",
+                    "Συνεχίζοντας, ξεχωρίζει ένα ακόμη ζήτημα με ιδιαίτερο ενδιαφέρον.",
+                    "Ένα άλλο θέμα που απασχολεί τις σημερινές συζητήσεις αξίζει επίσης την προσοχή μας.",
+                    "Ας δούμε τώρα μια ακόμη ιστορία που ξεχωρίζει σε αυτή την ενότητα."
+                };
+                intro = continuations[index % continuations.Length];
+            }
 
-            var intro = transitions[Math.Min(index, transitions.Length - 1)];
             var title = EnsureEndPunctuation(CleanForSpeech(story.TitleEl ?? story.TitleEn));
             var (firstPart, _) = SplitNarrative(story.NarrativeEl ?? story.NarrativeEn, title);
 
@@ -562,21 +788,37 @@ namespace Amathus.Common.Overview
             return $"{intro} {EnsureEndPunctuation(ToConversationalClause(title))}";
         }
 
-        private static string BuildStoryLeadTr(OverviewStory story, int index)
+        private static string BuildStoryLeadTr(OverviewStory story, int index, PodcastSegment segment, bool isFirstInSegment)
         {
-            var transitions = new[]
+            string intro;
+            if (isFirstInSegment)
             {
-                "İlk olarak bugün gündemin ilk sırasındaki gelişmeyle başlayalım.",
-                "Şimdi geçelim bugün çok konuşulan bir diğer önemli konuya.",
-                "Bu arada gündemin bir başka dikkat çeken başlığına da değinelim.",
-                "Sohbetimize sıradaki önemli gelişmeyle devam edelim.",
-                "Bugün yakından takip edilen bir diğer konu da oldukça dikkat çekici.",
-                "Gelin şimdi bir diğer önemli gelişmenin detaylarına bakalım.",
-                "Şimdi de Kıbrıs gündeminin ardından dünyada öne çıkan gelişmelere göz atalım.",
-                "Ve bugünkü turumuzun son konusuna gelirken şu gelişmeye de bakalım."
-            };
+                intro = segment switch
+                {
+                    PodcastSegment.Common => "Öncelikle bugün Kıbrıs'ın hem kuzeyinde hem güneyinde ortak gündem olan haberlerle başlayalım.",
+                    PodcastSegment.South => index == 0
+                        ? "Bugün ilk olarak Kıbrıs'ın güneyinden öne çıkan gelişmelerle başlayalım."
+                        : "Şimdi Kıbrıs'ın güneyindeki gelişmelere geçelim; orada öne çıkan önemli bir başlık var.",
+                    PodcastSegment.North => index == 0
+                        ? "Bugün ilk olarak Kıbrıs'ın kuzeyinden öne çıkan gelişmelerle başlayalım."
+                        : "Şimdi de yönümüzü Kıbrıs'ın kuzeyine çevirelim; orada gündemin öne çıkan gelişmesine bakalım.",
+                    _ => index == 0
+                        ? "Bugün dünyada öne çıkan önemli uluslararası gelişmelerle başlayalım."
+                        : "Şimdi de Kıbrıs gündeminin ardından dünya haberlerine geçelim; uluslararası alanda öne çıkan bir gelişme var."
+                };
+            }
+            else
+            {
+                var continuations = new[]
+                {
+                    "Aynı çerçevede bugün dikkat çeken bir diğer gelişmeye daha bakalım.",
+                    "Bunun yanı sıra öne çıkan bir başka önemli başlık daha var.",
+                    "Sıradaki gelişme de bugün yakından takip edilen konular arasında.",
+                    "Bu bölümde değinmek istediğimiz bir diğer konu ise şöyle."
+                };
+                intro = continuations[index % continuations.Length];
+            }
 
-            var intro = transitions[Math.Min(index, transitions.Length - 1)];
             var title = EnsureEndPunctuation(CleanForSpeech(story.TitleTr ?? story.TitleEn));
             var (firstPart, _) = SplitNarrative(story.NarrativeTr ?? story.NarrativeEn, title);
 
@@ -587,21 +829,37 @@ namespace Amathus.Common.Overview
             return $"{intro} {EnsureEndPunctuation(ToConversationalClause(title))}";
         }
 
-        private static string BuildStoryLeadEn(OverviewStory story, int index)
+        private static string BuildStoryLeadEn(OverviewStory story, int index, PodcastSegment segment, bool isFirstInSegment)
         {
-            var transitions = new[]
+            string intro;
+            if (isFirstInSegment)
             {
-                "Let's start with the biggest development leading the agenda today.",
-                "Turning to our next topic, there's another major story unfolding.",
-                "Meanwhile, another issue is drawing quite a bit of discussion today.",
-                "Shifting gears a bit, let's look at what's happening on another front.",
-                "Moving along, there is another important development making news today.",
-                "Next up, let's take a look at a story that has been building up recently.",
-                "Turning now from Cyprus to international news making headlines around the world today.",
-                "And to wrap up our main stories today, let's look at this final development."
-            };
+                intro = segment switch
+                {
+                    PodcastSegment.Common => "Let's start with the news making headlines in both the north and the south of Cyprus today.",
+                    PodcastSegment.South => index == 0
+                        ? "Let's begin today with the key developments coming from the south of Cyprus."
+                        : "Turning now to news from the south of Cyprus, there's an important development drawing attention.",
+                    PodcastSegment.North => index == 0
+                        ? "Let's start today with the main developments from the north of Cyprus."
+                        : "Shifting our focus now to the north of Cyprus, let's look at what's making news there.",
+                    _ => index == 0
+                        ? "Let's begin with the major international news making headlines around the world today."
+                        : "Turning now from Cyprus to world news, let's look at a major international development today."
+                };
+            }
+            else
+            {
+                var continuations = new[]
+                {
+                    "Staying with that, another story is drawing quite a bit of discussion.",
+                    "Also in this part of the roundup, there's another notable development.",
+                    "Next up, let's look at another story that has been building up.",
+                    "Rounding out this section, there is one more development worth noting."
+                };
+                intro = continuations[index % continuations.Length];
+            }
 
-            var intro = transitions[Math.Min(index, transitions.Length - 1)];
             var title = EnsureEndPunctuation(CleanForSpeech(story.TitleEn ?? story.TitleTr));
             var (firstPart, _) = SplitNarrative(story.NarrativeEn, title);
 
@@ -617,13 +875,13 @@ namespace Amathus.Common.Overview
             var reactions = new[]
             {
                 "Κι αν δούμε πιο προσεκτικά το παρασκήνιο, καταλαβαίνουμε γιατί προκαλεί τόσες αντιδράσεις.",
-                "Πράγματι, και αξίζει να δούμε πώς αποτυπώνεται αυτό στα σημερινά ρεπορτάζ.",
+                "Και αξίζει να δούμε πώς αποτυπώνεται αυτό στα σημερινά ρεπορτάζ.",
                 "Εδώ ακριβώς είναι που οι λεπτομέρειες κάνουν όλη τη διαφορά.",
                 "Πρόκειται άλλωστε για ένα ζήτημα με άμεσο αντίκτυπο στην καθημερινότητα.",
                 "Και βλέποντας τις αντιδράσεις, φαίνεται ξεκάθαρα πόσο κρίσιμο είναι το θέμα.",
                 "Αυτό που έχει ιδιαίτερη σημασία εδώ είναι η συνέχεια της υπόθεσης.",
                 "Τα επιπλέον στοιχεία βοηθούν πολύ στο να δούμε τη συνολική εικόνα.",
-                "Είναι σίγουρα μια εξέλιξη που δείχνει πώς διαμορφώνεται το κλίμα."
+                "Είναι μια εξέλιξη που δείχνει ξεκάθαρα πώς διαμορφώνεται το κλίμα."
             };
             var reaction = reactions[index % reactions.Length];
 
@@ -669,7 +927,7 @@ namespace Amathus.Common.Overview
                 "And when you look closer at the details, you can see why this is drawing so much reaction.",
                 "Right, and the broader context in today's reporting really explains what is at stake.",
                 "That context really matters, especially when you look at how the situation is unfolding.",
-                "Indeed, and there's more to unpack when we look at the reactions coming in.",
+                "There's even more to unpack when you look at the reactions coming in.",
                 "And looking at the fallout from this, the implications go even further.",
                 "What makes this particularly notable is where things could head next.",
                 "The follow-up details here really help put the whole issue into perspective.",

@@ -50,9 +50,9 @@ namespace Amathus.Web.Controllers
             "tr", "el", "en"
         };
 
-        private const int MaxTitleChars = 500;
-        private const int MaxSummaryChars = 2500;
-        private const int MaxDetailChars = 15000;
+        public const int MaxTitleChars = 500;
+        public const int MaxSummaryChars = 2500;
+        public const int MaxDetailChars = 15000;
         private const int MaxRequestsPerIpPerMinute = 120;
 
         private static readonly ConcurrentDictionary<string, (DateTime WindowStart, int Count)> RateLimitBuckets = new();
@@ -90,20 +90,17 @@ namespace Amathus.Web.Controllers
                 sourceLang = null;
             }
 
-            if ((request.Title?.Length ?? 0) > MaxTitleChars ||
-                (request.Summary?.Length ?? 0) > MaxSummaryChars ||
-                (request.Detail?.Length ?? 0) > MaxDetailChars)
-            {
-                return BadRequest("Payload exceeds maximum allowed length for translation.");
-            }
+            var title = TruncateForTranslation(request.Title, MaxTitleChars);
+            var summary = TruncateForTranslation(request.Summary, MaxSummaryChars);
+            var detail = TruncateForTranslation(request.Detail, MaxDetailChars);
 
             if (sourceLang == targetLang)
             {
                 return Ok(new TranslateResponse
                 {
-                    Title = request.Title ?? string.Empty,
-                    Summary = request.Summary ?? string.Empty,
-                    Detail = request.Detail ?? string.Empty,
+                    Title = title ?? string.Empty,
+                    Summary = summary ?? string.Empty,
+                    Detail = detail ?? string.Empty,
                     SourceLanguage = sourceLang,
                     TargetLanguage = targetLang
                 });
@@ -117,9 +114,9 @@ namespace Amathus.Web.Controllers
             try
             {
                 var translated = await GeminiTranslationService.TranslateArticleAsync(
-                    title: request.Title,
-                    summary: request.Summary,
-                    detail: request.Detail,
+                    title: title,
+                    summary: summary,
+                    detail: detail,
                     sourceLang: sourceLang,
                     targetLang: targetLang,
                     storeOverride: _store,
@@ -172,6 +169,16 @@ namespace Amathus.Web.Controllers
                     : (existing.WindowStart, existing.Count + 1));
 
             return bucket.Count > MaxRequestsPerIpPerMinute;
+        }
+
+        public static string TruncateForTranslation(string text, int maxChars)
+        {
+            if (string.IsNullOrEmpty(text) || text.Length <= maxChars)
+            {
+                return text;
+            }
+
+            return text.Substring(0, maxChars);
         }
     }
 }

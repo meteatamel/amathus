@@ -30,7 +30,24 @@ namespace Amathus.Common.Converter
             "Köşe Yazıları",
             "Opinions",
             "Opinion",
-            "Comment"
+            "Comment",
+            "Απόψεις",
+            "Άρθρα",
+            "Άρθρα από Φ",
+            "Παρεμβάσεις στον Φ",
+            "Σχόλια",
+            "Γνώμες",
+            "Αρθρογραφία"
+        };
+
+        private static readonly HashSet<string> IgnoredAuthorNames = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "YKP",
+            "fm",
+            "Newsroom",
+            "techlink",
+            "admin",
+            "Cyprus Times Newsroom"
         };
 
         public virtual FeedItem Convert(SyndicationItem item)
@@ -147,8 +164,7 @@ namespace Amathus.Common.Converter
 
             if (isColumnist && string.IsNullOrWhiteSpace(author) && !string.IsNullOrWhiteSpace(dcCreator))
             {
-                if (!string.Equals(dcCreator, "YKP", StringComparison.OrdinalIgnoreCase) &&
-                    !string.Equals(dcCreator, "fm", StringComparison.OrdinalIgnoreCase))
+                if (!IgnoredAuthorNames.Contains(dcCreator))
                 {
                     author = dcCreator;
                 }
