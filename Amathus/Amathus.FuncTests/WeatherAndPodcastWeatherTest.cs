@@ -240,5 +240,63 @@ namespace Amathus.FuncTests
 
             Assert.IsFalse(turns.Any(t => t.StoryId == PodcastScriptBuilder.WeatherStoryId));
         }
+
+        [TestMethod]
+        public void EnsurePodcastPopulated_DeduplicatesDuplicateWeatherTurnsIncludingMislabeledOnes()
+        {
+            var overview = CreateSampleOverview(CreateSampleWeather());
+            PodcastScriptBuilder.EnsurePodcastPopulated(overview, "evening", forceRebuild: true);
+            Assert.AreEqual(9, overview.PodcastTurns.Count);
+
+            // Simulate a stale duplicate weather turn whose StoryId was overwritten to a story ID
+            var duplicate = overview.PodcastTurns[6].Copy();
+            duplicate.StoryId = "story-8";
+            overview.PodcastTurns.Insert(6, duplicate);
+            Assert.AreEqual(10, overview.PodcastTurns.Count);
+
+            bool modified = PodcastScriptBuilder.EnsurePodcastPopulated(overview, "evening", forceRebuild: false);
+            Assert.IsTrue(modified);
+
+            var weatherTurns = overview.PodcastTurns.Where(PodcastScriptBuilder.IsWeatherTurn).ToList();
+            Assert.AreEqual(1, weatherTurns.Count);
+            Assert.AreEqual(PodcastScriptBuilder.WeatherStoryId, weatherTurns[0].StoryId);
+            Assert.AreEqual(overview.PodcastTurns.Count - 3, overview.PodcastTurns.IndexOf(weatherTurns[0]));
+        }
+
+        [TestMethod]
+        public void EnsurePodcastPopulated_RebuildsShortPodcastWhenEightStoriesAvailable()
+        {
+            var overview = CreateSampleOverview(CreateSampleWeather());
+            for (int i = 3; i <= 8; i++)
+            {
+                overview.Stories.Add(new OverviewStory
+                {
+                    Id = $"story-{i}",
+                    Topic = i >= 7 ? "world" : "politics",
+                    TitleEn = $"Important development number {i} across Cyprus communities",
+                    TitleTr = $"Kıbrıs genelinde önemli gelişme numara {i}",
+                    TitleEl = $"Σημαντική εξέλιξη αριθμός {i} στην Κύπρο",
+                    NarrativeEn = $"Officials and community leaders discussed item {i} in detail today across several meetings. Observers noted the practical implications for residents in both northern and southern districts over the coming months.",
+                    NarrativeTr = $"Yetkililer ve toplum temsilcileri bugün {i} numaralı başlığı ayrıntılı şekilde değerlendirdi. Gözlemciler önümüzdeki aylarda hem kuzey hem güneydeki sakinler için pratik etkilerine dikkat çekti.",
+                    NarrativeEl = $"Αξιωματούχοι και εκπρόσωποι συζήτησαν σήμερα αναλυτικά το θέμα {i} σε διαδοχικές συναντήσεις. Αναλυτές επισήμαναν τις πρακτικές επιπτώσεις για τους κατοίκους το επόμενο διάστημα.",
+                    Sources = new List<OverviewStorySource>
+                    {
+                        new OverviewStorySource { FeedId = i % 2 == 0 ? "yeniduzen" : "philenews", FeedLanguage = i % 2 == 0 ? "tr" : "el" }
+                    }
+                });
+            }
+
+            // Simulate a short 12-turn (~3 min) Gemini script
+            overview.PodcastTurns = PodcastScriptBuilder.BuildTurns(CreateSampleOverview(CreateSampleWeather()), "evening");
+            Assert.IsTrue(overview.PodcastTurns.Count < 15);
+
+            bool rebuilt = PodcastScriptBuilder.EnsurePodcastPopulated(overview, "evening", forceRebuild: false);
+            Assert.IsTrue(rebuilt);
+
+            // 2 opening + 8*2 stories + 1 weather + 2 closing = 21 turns
+            Assert.AreEqual(21, overview.PodcastTurns.Count);
+            Assert.AreEqual(1, overview.PodcastTurns.Count(PodcastScriptBuilder.IsWeatherTurn));
+            Assert.AreEqual(PodcastScriptBuilder.WeatherStoryId, overview.PodcastTurns[18].StoryId);
+        }
     }
 }

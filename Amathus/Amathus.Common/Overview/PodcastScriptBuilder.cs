@@ -359,6 +359,62 @@ namespace Amathus.Common.Overview
                 .ToList();
         }
 
+        private static readonly Regex WeatherTurnTextRegex = new(
+            @"(cyprus weather|weather update|weather check|kıbrıs hava durumu|καιρό της κύπρου|καιρό στην κύπρο)",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        public static bool IsWeatherTurn(PodcastDialogueTurn turn)
+        {
+            if (turn == null)
+            {
+                return false;
+            }
+            if (string.Equals(turn.StoryId, WeatherStoryId, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+            return (!string.IsNullOrWhiteSpace(turn.TextEn) && WeatherTurnTextRegex.IsMatch(turn.TextEn)) ||
+                   (!string.IsNullOrWhiteSpace(turn.TextTr) && WeatherTurnTextRegex.IsMatch(turn.TextTr)) ||
+                   (!string.IsNullOrWhiteSpace(turn.TextEl) && WeatherTurnTextRegex.IsMatch(turn.TextEl));
+        }
+
+        public static int CountEnglishWords(List<PodcastDialogueTurn> turns)
+        {
+            if (turns == null || turns.Count == 0)
+            {
+                return 0;
+            }
+
+            int total = 0;
+            foreach (var turn in turns)
+            {
+                if (string.IsNullOrWhiteSpace(turn?.TextEn))
+                {
+                    continue;
+                }
+                total += turn.TextEn.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length;
+            }
+            return total;
+        }
+
+        public static bool IsTooShortForTargetDuration(List<PodcastDialogueTurn> turns, int selectedStoryCount)
+        {
+            if (turns == null || turns.Count == 0 || selectedStoryCount < 6)
+            {
+                return false;
+            }
+
+            int nonWeatherTurns = turns.Count(t => t != null && !IsWeatherTurn(t));
+            int minExpectedNonWeatherTurns = (selectedStoryCount * 2) + 4;
+            if (nonWeatherTurns < minExpectedNonWeatherTurns)
+            {
+                return true;
+            }
+
+            // ~680+ spoken English words plus intro/outro music & story chimes yields >= 5 minutes
+            return CountEnglishWords(turns) < 680;
+        }
+
         public static bool EnsurePodcastPopulated(NewsOverview overview, string requestedEdition = null, bool forceRebuild = false)
         {
             if (overview == null || overview.Stories == null || overview.Stories.Count == 0)
@@ -385,6 +441,7 @@ namespace Amathus.Common.Overview
                 overview.PodcastTurns == null ||
                 overview.PodcastTurns.Count < 6 ||
                 (overview.PodcastTurns.Count > 2 && string.IsNullOrWhiteSpace(overview.PodcastTurns[2]?.StoryId)) ||
+                (!isColumnists && IsTooShortForTargetDuration(overview.PodcastTurns, topStories.Count)) ||
                 HasMixedOrUntranslatedTurns(overview.PodcastTurns))
             {
                 overview.PodcastTurns = BuildTurns(overview, targetEdition);
@@ -393,19 +450,33 @@ namespace Amathus.Common.Overview
 
             bool modified = false;
 
-            // Ensure StoryId is populated on story turns (preserving existing single weather turn)
-            int existingWeatherTurnCount = overview.PodcastTurns.Count(t =>
-                t != null && string.Equals(t.StoryId, WeatherStoryId, StringComparison.OrdinalIgnoreCase));
-
-            if (hasWeatherData && existingWeatherTurnCount > 1)
+            // Detect and deduplicate weather turns (by StoryId OR weather content) so weather is mentioned only once
+            var weatherIndices = new List<int>();
+            for (int i = 0; i < overview.PodcastTurns.Count; i++)
             {
-                overview.PodcastTurns.RemoveAll(t =>
-                    t != null && string.Equals(t.StoryId, WeatherStoryId, StringComparison.OrdinalIgnoreCase));
-                existingWeatherTurnCount = 0;
-                modified = true;
+                if (IsWeatherTurn(overview.PodcastTurns[i]))
+                {
+                    weatherIndices.Add(i);
+                }
             }
 
-            bool hasWeatherTurns = existingWeatherTurnCount > 0;
+            if (weatherIndices.Count > 1 || (isColumnists && weatherIndices.Count > 0))
+            {
+                overview.PodcastTurns.RemoveAll(IsWeatherTurn);
+                weatherIndices.Clear();
+                modified = true;
+            }
+            else if (weatherIndices.Count == 1)
+            {
+                var wt = overview.PodcastTurns[weatherIndices[0]];
+                if (!string.Equals(wt.StoryId, WeatherStoryId, StringComparison.OrdinalIgnoreCase))
+                {
+                    wt.StoryId = WeatherStoryId;
+                    modified = true;
+                }
+            }
+
+            bool hasWeatherTurns = weatherIndices.Count == 1;
 
             int storyCursor = 0;
             for (int i = 0; i < overview.PodcastTurns.Count; i++)
@@ -431,7 +502,7 @@ namespace Amathus.Common.Overview
                 }
             }
 
-            // Splice weather segment right before the final 2 closing turns when weather data is available
+            // Splice single weather turn right before the final 2 closing turns when weather data is available
             if (hasWeatherData && !hasWeatherTurns && overview.PodcastTurns.Count >= 4)
             {
                 var weatherTurns = BuildWeatherTurns(overview.Weather, targetEdition);
@@ -439,14 +510,18 @@ namespace Amathus.Common.Overview
                 {
                     int insertAt = overview.PodcastTurns.Count - 2;
                     overview.PodcastTurns.InsertRange(insertAt, weatherTurns);
-                    for (int i = 0; i < overview.PodcastTurns.Count; i++)
-                    {
-                        if (overview.PodcastTurns[i] != null)
-                        {
-                            overview.PodcastTurns[i].Index = i;
-                        }
-                    }
                     modified = true;
+                }
+            }
+
+            if (modified)
+            {
+                for (int i = 0; i < overview.PodcastTurns.Count; i++)
+                {
+                    if (overview.PodcastTurns[i] != null)
+                    {
+                        overview.PodcastTurns[i].Index = i;
+                    }
                 }
             }
 
