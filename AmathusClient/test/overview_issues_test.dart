@@ -731,4 +731,106 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets(
+      'Top tab ignores sourceLanguageNotifier and selectedFeedIdNotifier set in All News / All Columns, still showing TR/EL/EN news and columns',
+      (WidgetTester tester) async {
+    // Simulate user filtering to Greek + Philenews in All News / All Columns
+    await Constants.setSourceLanguage('el');
+    Constants.setSelectedFeedId('philenews');
+
+    final ts = DateTime(2026, 12, 3, 12, 0);
+    OverviewStory makeNews(String id, String title, String feedId, String lang) {
+      return OverviewStory(
+        id: id,
+        titleEn: title,
+        titleTr: title,
+        titleEl: title,
+        narrativeEn: 'Narrative $id',
+        narrativeTr: 'Narrative $id',
+        narrativeEl: 'Narrative $id',
+        publishDate: ts,
+        topic: 'politics',
+        sources: [
+          OverviewStorySource(
+            feedId: feedId,
+            feedTitle: feedId,
+            feedLanguage: lang,
+            article: FeedItem(
+              title,
+              ts,
+              'Summary',
+              null,
+              null,
+              'https://example.com/$id',
+            ),
+          ),
+        ],
+      );
+    }
+
+    final newsOverview = NewsOverview(
+      id: 'latest',
+      generatedAt: ts,
+      totalFeedsAnalyzed: 36,
+      totalArticlesAnalyzed: 100,
+      summaryEn: 'Summary',
+      summaryTr: 'Özet',
+      summaryEl: 'Σύνοψη',
+      stories: [
+        makeNews('tr-1', 'Turkish News Story 1', 'yeniduzen', 'tr'),
+        makeNews('el-1', 'Greek News Story 1', 'philenews', 'el'),
+        makeNews('en-1', 'English News Story 1', 'cyprusmail', 'en'),
+        makeNews('tr-2', 'Turkish News Story 2', 'kibrisgazetesi', 'tr'),
+      ],
+    );
+
+    final colOverview = NewsOverview(
+      id: 'latest_columnists',
+      generatedAt: ts,
+      totalFeedsAnalyzed: 10,
+      totalArticlesAnalyzed: 20,
+      summaryEn: 'Columns',
+      summaryTr: 'Köşe Yazıları',
+      summaryEl: 'Άρθρα',
+      stories: [
+        makeNews('col-tr-1', 'Turkish Interleaved Column', 'yeniduzen', 'tr'),
+      ],
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OverviewView(
+          loadCachedCallback: () async => newsOverview,
+          loadServerCallback: ({bool refresh = false}) async => newsOverview,
+          loadCachedColumnistsCallback: () async => colOverview,
+          loadServerColumnistsCallback: ({bool refresh = false}) async =>
+              colOverview,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    // Turkish, Greek, and English news stories all remain visible in Top
+    expect(find.text('Turkish News Story 1'), findsOneWidget);
+    expect(find.text('Greek News Story 1'), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text('English News Story 1'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('English News Story 1'), findsOneWidget);
+
+    // Scroll to verify Turkish interleaved column is also visible in Top
+    await tester.scrollUntilVisible(
+      find.text('Turkish Interleaved Column'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Turkish Interleaved Column'), findsOneWidget);
+  });
 }

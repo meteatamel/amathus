@@ -59,9 +59,7 @@ class OverviewStoryView extends StatelessWidget {
 
   List<OverviewStorySource> _visibleSources() {
     final filtered = story.sources
-        .where(
-          (s) => Constants.matchesSourceLanguageOnly(s.feedId, s.feedLanguage),
-        )
+        .where((s) => Constants.isFeedVisible(s.feedId))
         .toList();
     return filtered.isNotEmpty ? filtered : story.sources;
   }
@@ -73,7 +71,6 @@ class OverviewStoryView extends StatelessWidget {
         Constants.languageNotifier,
         Constants.showOriginalNotifier,
         Constants.overviewTranslateLanguageNotifier,
-        Constants.sourceLanguageNotifier,
         Constants.hiddenFeedsNotifier,
       ]),
       builder: (context, _) {

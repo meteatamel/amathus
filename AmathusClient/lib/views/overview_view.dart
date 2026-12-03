@@ -625,9 +625,7 @@ class _OverviewViewState extends State<OverviewView> {
 
   List<OverviewStorySource> _visibleSourcesFor(OverviewStory story) {
     return story.sources
-        .where(
-          (s) => Constants.matchesSourceLanguageOnly(s.feedId, s.feedLanguage),
-        )
+        .where((s) => Constants.isFeedVisible(s.feedId))
         .toList();
   }
 
@@ -1074,7 +1072,6 @@ class _OverviewViewState extends State<OverviewView> {
         Constants.languageNotifier,
         Constants.showOriginalNotifier,
         Constants.overviewTranslateLanguageNotifier,
-        Constants.sourceLanguageNotifier,
         Constants.hiddenFeedsNotifier,
         Constants.selectedTopicNotifier,
         Constants.feedbackPromptDismissedNotifier,
@@ -1123,10 +1120,7 @@ class _OverviewViewState extends State<OverviewView> {
         if (visibleColumnStories.isEmpty && _fallbackColumnItems.isNotEmpty) {
           for (final item in _fallbackColumnItems) {
             final matchesSource = item.feed == null ||
-                Constants.matchesSourceLanguageOnly(
-                  item.feed?.id,
-                  item.feed?.language,
-                );
+                Constants.isFeedVisible(item.feed?.id);
             if (matchesSource &&
                 Constants.matchesSelectedTopic(item.effectiveTopic)) {
               visibleFallbackColumns.add(item);
