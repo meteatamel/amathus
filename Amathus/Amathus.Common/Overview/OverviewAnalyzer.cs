@@ -199,17 +199,131 @@ namespace Amathus.Common.Overview
             }
 
             // 2. Automatic Fallback: Cross-language clustering + synthesis + translation
-            var fallbackOverview = await AnalyzeWithClusteringFallbackAsync(candidates, validFeeds.Count, totalArticles);
+            int targetStories = columnistsOnly ? MaxColumnistStories : MaxNewsStories;
+            var fallbackOverview = await AnalyzeWithClusteringFallbackAsync(
+                candidates,
+                validFeeds.Count,
+                totalArticles,
+                minStories: Math.Min(targetStories, candidates.Count),
+                maxStories: targetStories);
             fallbackOverview.Id = overviewId;
             PodcastScriptBuilder.EnsurePodcastPopulated(fallbackOverview);
             _logger?.LogInformation($"Generated overview (columnistsOnly={columnistsOnly}) via fallback analyzer with {fallbackOverview.Stories.Count} top stories.");
             return fallbackOverview;
         }
 
+        public const int MaxNewsStories = 80;
+        public const int MaxColumnistStories = 30;
+        private const int MaxGeminiNewsPromptCandidates = 140;
+        private const int MaxNewsCandidates = 200;
+        private const int MaxColumnistCandidates = 60;
+
+        public async Task<NewsOverview> AnalyzeWithFallbackAsync(List<Feed> feeds, bool columnistsOnly = false)
+        {
+            var overviewId = columnistsOnly ? "latest_columnists" : "latest";
+            var validFeeds = (feeds ?? new List<Feed>())
+                .Where(f => f?.Items != null && f.Items.Count > 0)
+                .ToList();
+            var candidates = CollectCandidates(validFeeds, columnistsOnly);
+            var totalArticles = validFeeds.Sum(f => f.Items?.Count(i => i != null && i.IsColumnist == columnistsOnly) ?? 0);
+            int targetStories = columnistsOnly ? MaxColumnistStories : MaxNewsStories;
+
+            var overview = await AnalyzeWithClusteringFallbackAsync(
+                candidates,
+                validFeeds.Count,
+                totalArticles,
+                minStories: Math.Min(targetStories, candidates.Count),
+                maxStories: targetStories);
+            overview.Id = overviewId;
+            PodcastScriptBuilder.EnsurePodcastPopulated(overview);
+            return overview;
+        }
+
+        public string BuildPromptForFeeds(List<Feed> feeds, bool columnistsOnly = false)
+        {
+            var validFeeds = (feeds ?? new List<Feed>())
+                .Where(f => f?.Items != null && f.Items.Count > 0)
+                .ToList();
+            var candidates = CollectCandidates(validFeeds, columnistsOnly);
+            var promptCandidates = columnistsOnly
+                ? candidates
+                : candidates.Take(MaxGeminiNewsPromptCandidates).ToList();
+            return BuildGeminiPrompt(promptCandidates, validFeeds.Count, columnistsOnly);
+        }
+
+        public static List<T> BalanceByLanguage<T>(
+            IEnumerable<T> items,
+            Func<T, string> getLanguage,
+            int maxTotal)
+        {
+            if (items == null || maxTotal <= 0)
+            {
+                return new List<T>();
+            }
+
+            var orderedPrimaryLanguages = new[] { "tr", "el", "en" };
+            var queuesByLang = new Dictionary<string, Queue<T>>(StringComparer.OrdinalIgnoreCase);
+
+            foreach (var item in items)
+            {
+                var lang = string.IsNullOrWhiteSpace(getLanguage(item))
+                    ? "tr"
+                    : getLanguage(item).Trim().ToLowerInvariant();
+                if (!queuesByLang.TryGetValue(lang, out var queue))
+                {
+                    queue = new Queue<T>();
+                    queuesByLang[lang] = queue;
+                }
+                queue.Enqueue(item);
+            }
+
+            var activeQueues = new List<Queue<T>>();
+            foreach (var lang in orderedPrimaryLanguages)
+            {
+                if (queuesByLang.TryGetValue(lang, out var q) && q.Count > 0)
+                {
+                    activeQueues.Add(q);
+                }
+            }
+            foreach (var kvp in queuesByLang)
+            {
+                if (!orderedPrimaryLanguages.Contains(kvp.Key, StringComparer.OrdinalIgnoreCase) && kvp.Value.Count > 0)
+                {
+                    activeQueues.Add(kvp.Value);
+                }
+            }
+
+            var balanced = new List<T>(Math.Min(maxTotal, activeQueues.Sum(q => q.Count)));
+            while (balanced.Count < maxTotal && activeQueues.Count > 0)
+            {
+                for (int i = 0; i < activeQueues.Count && balanced.Count < maxTotal;)
+                {
+                    var queue = activeQueues[i];
+                    if (queue.Count > 0)
+                    {
+                        balanced.Add(queue.Dequeue());
+                    }
+
+                    if (queue.Count == 0)
+                    {
+                        activeQueues.RemoveAt(i);
+                    }
+                    else
+                    {
+                        i++;
+                    }
+                }
+            }
+
+            return balanced;
+        }
+
         private List<CandidateArticle> CollectCandidates(List<Feed> feeds, bool columnistsOnly = false)
         {
             var result = new List<CandidateArticle>();
             var cutoff = DateTime.UtcNow.AddHours(columnistsOnly ? -96 : -36);
+            int perFeedCyprusLimit = columnistsOnly ? 15 : 9;
+            int perFeedWorldLimit = columnistsOnly ? 5 : 3;
 
             foreach (var feed in feeds)
             {
@@ -234,7 +348,7 @@ namespace Amathus.Common.Overview
                                 TextUtil.ClassifyTopic(i.Title, i.Summary, i.Detail, i.Url?.AbsoluteUri) != "world")
                     .OrderByDescending(i => TextUtil.GetGeoRelevanceTier(i.Title, i.Summary, i.Detail))
                     .ThenByDescending(i => i.PublishDate)
-                    .Take(9)
+                    .Take(perFeedCyprusLimit)
                     .ToList();
 
                 var recentWorld = recentFiltered
@@ -243,7 +357,7 @@ namespace Amathus.Common.Overview
                                 TextUtil.ClassifyTopic(i.Title, i.Summary, i.Detail, i.Url?.AbsoluteUri) == "world")
                     .OrderByDescending(i => i.ImageUrl != null)
                     .ThenByDescending(i => i.PublishDate)
-                    .Take(3)
+                    .Take(perFeedWorldLimit)
                     .ToList();
 
                 var techCutoff = DateTime.UtcNow.AddDays(-7);
@@ -296,22 +410,34 @@ namespace Amathus.Common.Overview
                 }
             }
 
-            var cyprusPool = result
-                .Where(c => c.GeoTier >= 3 &&
-                            TextUtil.ClassifyTopic(c.Item.Title, c.Item.Summary, c.Item.Detail, c.Item.Url?.AbsoluteUri) != "world")
-                .OrderByDescending(c => c.GeoTier)
-                .ThenByDescending(c => c.Item.PublishDate)
-                .Take(110)
-                .ToList();
+            if (columnistsOnly)
+            {
+                var prioritized = result
+                    .OrderByDescending(c => c.GeoTier >= 3 ? 3 : c.GeoTier)
+                    .ThenByDescending(c => c.Item.PublishDate)
+                    .ToList();
 
-            var worldPool = result
-                .Except(cyprusPool)
-                .OrderByDescending(c => c.Item.ImageUrl != null)
-                .ThenByDescending(c => c.Item.PublishDate)
-                .Take(30)
-                .ToList();
+                result = BalanceByLanguage(prioritized, c => c.Language, MaxColumnistCandidates);
+            }
+            else
+            {
+                var cyprusPool = result
+                    .Where(c => c.GeoTier >= 3 &&
+                                TextUtil.ClassifyTopic(c.Item.Title, c.Item.Summary, c.Item.Detail, c.Item.Url?.AbsoluteUri) != "world")
+                    .OrderByDescending(c => c.GeoTier)
+                    .ThenByDescending(c => c.Item.PublishDate)
+                    .Take(160)
+                    .ToList();
 
-            result = cyprusPool.Concat(worldPool).Take(140).ToList();
+                var worldPool = result
+                    .Except(cyprusPool)
+                    .OrderByDescending(c => c.Item.ImageUrl != null)
+                    .ThenByDescending(c => c.Item.PublishDate)
+                    .Take(40)
+                    .ToList();
+
+                result = cyprusPool.Concat(worldPool).Take(MaxNewsCandidates).ToList();
+            }
 
             for (int i = 0; i < result.Count; i++)
             {
@@ -327,7 +453,10 @@ namespace Amathus.Common.Overview
             int totalArticles,
             bool columnistsOnly = false)
         {
-            var prompt = BuildGeminiPrompt(candidates, totalFeeds, columnistsOnly);
+            var promptCandidates = columnistsOnly
+                ? candidates
+                : candidates.Take(MaxGeminiNewsPromptCandidates).ToList();
+            var prompt = BuildGeminiPrompt(promptCandidates, totalFeeds, columnistsOnly);
             GeminiOverviewResult parsed = null;
 
             var apiKey = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
@@ -478,7 +607,8 @@ namespace Amathus.Common.Overview
                 })
                 .ToList();
 
-            if (stories.Count < 40)
+            int targetStoryCount = columnistsOnly ? MaxColumnistStories : MaxNewsStories;
+            if (stories.Count < targetStoryCount)
             {
                 var remainingCandidates = candidates
                     .Where(c => !usedCandidateIndices.Contains(c.Index))
@@ -487,7 +617,7 @@ namespace Amathus.Common.Overview
                 {
                     try
                     {
-                        var needed = 40 - stories.Count;
+                        var needed = targetStoryCount - stories.Count;
                         var extraOverview = await AnalyzeWithClusteringFallbackAsync(
                             remainingCandidates,
                             totalFeeds,
@@ -498,7 +628,7 @@ namespace Amathus.Common.Overview
                         {
                             foreach (var extra in extraOverview.Stories)
                             {
-                                if (stories.Count >= 40) break;
+                                if (stories.Count >= targetStoryCount) break;
                                 extra.Id = $"story-{stories.Count + 1}";
                                 stories.Add(extra);
                             }
@@ -506,7 +636,7 @@ namespace Amathus.Common.Overview
                     }
                     catch (Exception ex)
                     {
-                        _logger?.LogWarning($"Failed to append extra clustered stories up to 40: {ex.Message}");
+                        _logger?.LogWarning($"Failed to append extra clustered stories up to {targetStoryCount}: {ex.Message}");
                     }
                 }
             }
@@ -689,6 +819,11 @@ namespace Amathus.Common.Overview
             return sb.ToString();
         }
 
+        public static string BuildColumnistSelectionGuidelines()
+        {
+            return "LANGUAGE BALANCE FOR COLUMNISTS (STRICT): Select roughly equal numbers of Turkish (tr), Greek (el), and English (en) columnists — aim for approximately 4 to 5 columns from each language when targeting 12 to 16 top columns, whenever candidates exist in those languages. Do not let any single language dominate the selected columns.";
+        }
+
         private static string BuildGeminiPrompt(List<CandidateArticle> candidates, int totalFeeds, bool columnistsOnly = false)
         {
             var edition = PodcastScriptBuilder.ResolveEdition(DateTime.UtcNow);
@@ -699,6 +834,7 @@ namespace Amathus.Common.Overview
             {
                 sb.AppendLine($"Below are {candidates.Count} recent opinion columns and commentaries from Turkish, Greek, and English newspaper columnists across Cyprus.");
                 sb.AppendLine("Analyze all columns and identify the major opinion themes and top columns of the day (aim for 12 to 16 top column topics/pieces).");
+                sb.AppendLine(BuildColumnistSelectionGuidelines());
             }
             else
             {
@@ -772,8 +908,8 @@ namespace Amathus.Common.Overview
             List<CandidateArticle> candidates,
             int totalFeeds,
             int totalArticles,
-            int minStories = 36,
-            int maxStories = 40)
+            int minStories = MaxNewsStories,
+            int maxStories = MaxNewsStories)
         {
             // Step 1: Translate candidate titles to English in parallel (using bounded concurrency) so we can cluster across TR/EL/EN
             using var semaphore = new SemaphoreSlim(10);
@@ -1082,7 +1218,8 @@ namespace Amathus.Common.Overview
 
                 var langOrder = new[] { "tr", "el", "en" };
                 int pass = 0;
-                while (selected.Count < minStories && remainingSingle.Count > 0 && pass < 20)
+                int maxPasses = Math.Max(20, minStories);
+                while (selected.Count < minStories && remainingSingle.Count > 0 && pass < maxPasses)
                 {
                     foreach (var lang in langOrder)
                     {

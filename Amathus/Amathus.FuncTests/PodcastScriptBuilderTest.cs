@@ -15,7 +15,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using Amathus.Common.Feeds;
 using Amathus.Common.Overview;
+using Amathus.Common.Translation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace Amathus.FuncTests
@@ -239,6 +242,227 @@ namespace Amathus.FuncTests
             StringAssert.Contains(guidelines.ToLowerInvariant(), "indeed");
             StringAssert.Contains(guidelines, "σίγουρα");
             StringAssert.Contains(guidelines, "απολύτως");
+        }
+
+        private static Feed CreateColumnistFeed(string id, string language, int itemCount)
+        {
+            var now = DateTime.UtcNow;
+            var items = new List<FeedItem>();
+            for (int i = 0; i < itemCount; i++)
+            {
+                items.Add(new FeedItem
+                {
+                    Title = $"Cyprus opinion column {id}-{i}",
+                    Summary = $"Detailed Cyprus commentary for {id} item {i}.",
+                    PublishDate = now.AddHours(-i - 1),
+                    IsColumnist = true,
+                    Author = $"Author {id}-{i}"
+                });
+            }
+
+            return new Feed
+            {
+                Id = id,
+                Title = id,
+                Language = language,
+                Items = items
+            };
+        }
+
+        [TestMethod]
+        public void BuildPromptForFeeds_ColumnistsOnly_BalancesCandidatesAndIncludesLanguageBalancePrompt()
+        {
+            var feeds = new List<Feed>
+            {
+                // 6 Turkish feeds x 10 items = 60 TR
+                CreateColumnistFeed("tr-1", "tr", 10),
+                CreateColumnistFeed("tr-2", "tr", 10),
+                CreateColumnistFeed("tr-3", "tr", 10),
+                CreateColumnistFeed("tr-4", "tr", 10),
+                CreateColumnistFeed("tr-5", "tr", 10),
+                CreateColumnistFeed("tr-6", "tr", 10),
+                // 2 Greek feeds x 12 items = 24 EL
+                CreateColumnistFeed("el-1", "el", 12),
+                CreateColumnistFeed("el-2", "el", 12),
+                // 2 English feeds x 12 items = 24 EN
+                CreateColumnistFeed("en-1", "en", 12),
+                CreateColumnistFeed("en-2", "en", 12)
+            };
+
+            var analyzer = new OverviewAnalyzer();
+            var prompt = analyzer.BuildPromptForFeeds(feeds, columnistsOnly: true);
+
+            // Verify explicit columnist language-balance instructions in Gemini prompt
+            StringAssert.Contains(prompt, "LANGUAGE BALANCE FOR COLUMNISTS");
+            StringAssert.Contains(prompt, "Turkish (tr), Greek (el), and English (en)");
+            StringAssert.Contains(prompt, "4 to 5 columns from each language");
+
+            // Parse the ARTICLES section and count candidates by language
+            var articleLines = prompt
+                .Split('\n')
+                .Where(l => Regex.IsMatch(l, @"^\[\d+\]\s+\("))
+                .ToList();
+
+            Assert.AreEqual(60, articleLines.Count, "Columnist candidate pool should be capped at 60 balanced items");
+
+            int trCount = articleLines.Count(l => l.Contains(" | tr | "));
+            int elCount = articleLines.Count(l => l.Contains(" | el | "));
+            int enCount = articleLines.Count(l => l.Contains(" | en | "));
+
+            Assert.AreEqual(20, trCount, "Turkish candidates should get an equal 20-slot share");
+            Assert.AreEqual(20, elCount, "Greek candidates should get an equal 20-slot share");
+            Assert.AreEqual(20, enCount, "English candidates should get an equal 20-slot share");
+        }
+
+        [TestMethod]
+        public void BuildPromptForFeeds_ColumnistsOnly_RedistributesSurplusWhenOneLanguageHasFewerItems()
+        {
+            var feeds = new List<Feed>
+            {
+                // 4 Turkish feeds x 12 items = 48 TR
+                CreateColumnistFeed("tr-1", "tr", 12),
+                CreateColumnistFeed("tr-2", "tr", 12),
+                CreateColumnistFeed("tr-3", "tr", 12),
+                CreateColumnistFeed("tr-4", "tr", 12),
+                // 2 Greek feeds x 15 items = 30 EL
+                CreateColumnistFeed("el-1", "el", 15),
+                CreateColumnistFeed("el-2", "el", 15),
+                // 1 English feed x 5 items = 5 EN (shortage)
+                CreateColumnistFeed("en-1", "en", 5)
+            };
+
+            var analyzer = new OverviewAnalyzer();
+            var prompt = analyzer.BuildPromptForFeeds(feeds, columnistsOnly: true);
+
+            var articleLines = prompt
+                .Split('\n')
+                .Where(l => Regex.IsMatch(l, @"^\[\d+\]\s+\("))
+                .ToList();
+
+            Assert.AreEqual(60, articleLines.Count);
+
+            int trCount = articleLines.Count(l => l.Contains(" | tr | "));
+            int elCount = articleLines.Count(l => l.Contains(" | el | "));
+            int enCount = articleLines.Count(l => l.Contains(" | en | "));
+
+            Assert.AreEqual(5, enCount, "All 5 available English columns should be included");
+            Assert.AreEqual(28, trCount, "Remaining 55 slots should split evenly between TR and EL");
+            Assert.AreEqual(27, elCount, "Remaining 55 slots should split evenly between TR and EL");
+        }
+
+        [TestMethod]
+        public void BalanceByLanguage_InterleavesRoundRobinAcrossTrElEn()
+        {
+            var items = new List<(string Id, string Lang)>
+            {
+                ("tr1", "tr"), ("tr2", "tr"), ("tr3", "tr"), ("tr4", "tr"),
+                ("el1", "el"), ("el2", "el"),
+                ("en1", "en"), ("en2", "en")
+            };
+
+            var balanced = OverviewAnalyzer.BalanceByLanguage(items, x => x.Lang, maxTotal: 6);
+
+            CollectionAssert.AreEqual(
+                new[] { "tr1", "el1", "en1", "tr2", "el2", "en2" },
+                balanced.Select(x => x.Id).ToList());
+        }
+
+        [TestMethod]
+        public async Task AnalyzeWithFallbackAsync_ProducesUpTo80NewsStoriesAnd30ColumnistStories()
+        {
+            var now = DateTime.UtcNow;
+            var newsFeeds = new List<Feed>();
+            int seq = 0;
+            var langs = new[] { "tr", "el", "en" };
+
+            // 18 feeds x 8 unique Cyprus news articles = 144 distinct articles (plus world) -> should produce 80 stories
+            for (int f = 0; f < 18; f++)
+            {
+                var lang = langs[f % langs.Length];
+                var items = new List<FeedItem>();
+                for (int i = 0; i < 8; i++)
+                {
+                    seq++;
+                    var uniqueTokenA = $"topic{seq}alpha";
+                    var uniqueTokenB = $"event{seq}beta";
+                    items.Add(new FeedItem
+                    {
+                        Title = $"Cyprus {uniqueTokenA} {uniqueTokenB}",
+                        Summary = $"Detailed Cyprus coverage for {uniqueTokenA} and {uniqueTokenB}.",
+                        PublishDate = now.AddMinutes(-seq),
+                        IsColumnist = false
+                    });
+                }
+                newsFeeds.Add(new Feed
+                {
+                    Id = $"news-feed-{f}",
+                    Title = $"News Feed {f}",
+                    Language = lang,
+                    Items = items
+                });
+            }
+
+            // 6 columnist feeds x 8 unique columns = 48 distinct columns -> should produce 30 columnist stories
+            var columnistFeeds = new List<Feed>();
+            for (int f = 0; f < 6; f++)
+            {
+                var lang = langs[f % langs.Length];
+                var items = new List<FeedItem>();
+                for (int i = 0; i < 8; i++)
+                {
+                    seq++;
+                    var uniqueTokenA = $"column{seq}gamma";
+                    var uniqueTokenB = $"essay{seq}delta";
+                    items.Add(new FeedItem
+                    {
+                        Title = $"Cyprus {uniqueTokenA} {uniqueTokenB}",
+                        Summary = $"Commentary on {uniqueTokenA} and {uniqueTokenB} in Cyprus.",
+                        PublishDate = now.AddMinutes(-seq),
+                        IsColumnist = true,
+                        Author = $"Columnist {seq}"
+                    });
+                }
+                columnistFeeds.Add(new Feed
+                {
+                    Id = $"col-feed-{f}",
+                    Title = $"Columnist Feed {f}",
+                    Language = lang,
+                    Items = items
+                });
+            }
+
+            GeminiTranslationService.ClearMemoryCacheForTests();
+            GeminiTranslationService.TestBatchTranslator = (title, summary, detail, src, tgt) =>
+            {
+                string prefix = tgt == "el" ? "Κύπρος " : string.Empty;
+                return Task.FromResult(new GeminiBatchTranslationOutput
+                {
+                    DetectedSourceLanguage = src ?? "en",
+                    Title = title != null ? $"{prefix}{title}" : null,
+                    Summary = summary != null ? $"{prefix}{summary}" : null,
+                    Detail = detail != null ? $"{prefix}{detail}" : null
+                });
+            };
+
+            try
+            {
+                var analyzer = new OverviewAnalyzer();
+
+                var newsOverview = await analyzer.AnalyzeWithFallbackAsync(newsFeeds, columnistsOnly: false);
+                Assert.AreEqual(OverviewAnalyzer.MaxNewsStories, newsOverview.Stories.Count, "News overview should produce up to 80 stories when enough articles exist");
+
+                var newsPrompt = analyzer.BuildPromptForFeeds(newsFeeds, columnistsOnly: false);
+                var newsPromptLines = newsPrompt.Split('\n').Count(l => Regex.IsMatch(l, @"^\[\d+\]\s+\("));
+                Assert.IsTrue(newsPromptLines <= 140, $"Gemini news prompt should stay bounded at <= 140 candidates (got {newsPromptLines})");
+
+                var columnistOverview = await analyzer.AnalyzeWithFallbackAsync(columnistFeeds, columnistsOnly: true);
+                Assert.AreEqual(OverviewAnalyzer.MaxColumnistStories, columnistOverview.Stories.Count, "Columnists overview should produce up to 30 stories when enough columns exist");
+            }
+            finally
+            {
+                GeminiTranslationService.TestBatchTranslator = null;
+                GeminiTranslationService.ClearMemoryCacheForTests();
+            }
         }
     }
 }

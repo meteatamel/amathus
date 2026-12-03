@@ -65,10 +65,6 @@ final ValueNotifier<String?> overviewTranslateLanguageNotifier =
 // Active sub-mode inside News tab ('top' = Top Stories & Columns, 'latest' = All News)
 final ValueNotifier<String> newsViewModeNotifier = ValueNotifier<String>('top');
 
-// Active sub-mode inside Top tab ('stories' = Top Stories, 'columns' = Top Columns)
-final ValueNotifier<String> topTabModeNotifier =
-    ValueNotifier<String>('stories');
-
 // Active sub-mode inside Columnists tab ('top' = Top Columns, 'latest' = Latest Columns)
 final ValueNotifier<String> columnistsViewModeNotifier =
     ValueNotifier<String>('latest');
@@ -970,6 +966,8 @@ String get ALL_COLUMNISTS => _trElEn(
     );
 String get COLUMNIST_BADGE_FALLBACK =>
     _trElEn("Köşe Yazısı", "Άποψη", "Opinion");
+String get COLUMN_BADGE_LABEL =>
+    _trElEn("Köşe Yazısı", "Άρθρο", "Column");
 String get NEWSPAPERS => _trElEn("Gazeteler", "Εφημερίδες", "Newspapers");
 String get ALL_NEWS => NEWSPAPERS;
 String get SETTINGS => _trElEn("Ayarlar", "Ρυθμίσεις", "Settings");

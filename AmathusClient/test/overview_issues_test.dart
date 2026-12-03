@@ -77,7 +77,6 @@ void main() {
     Constants.setSelectedFeedId(null);
     Constants.setSelectedTopic('all');
     Constants.newsViewModeNotifier.value = 'top';
-    Constants.topTabModeNotifier.value = 'stories';
     Constants.columnistsViewModeNotifier.value = 'latest';
     Constants.feedbackPromptDismissedNotifier.value = false;
     ConnectivityController.instance.setOfflineForTesting(false);
@@ -274,10 +273,188 @@ void main() {
     expect(find.byType(FeedbackPromptCard), findsNothing);
   });
 
+  test(
+      'Unified Top timeline: buildInterleavedTopEntries interleaves 1 column after every 4 news stories and falls back to FeedItems',
+      () {
+    final newsOv = _buildSampleOverview(storyCount: 9);
+    final newsPairs = newsOv.stories.map((s) => (s, s.sources)).toList();
+    final colOv = _buildSampleOverview(storyCount: 2);
+    final colPairs = colOv.stories.map((s) => (s, s.sources)).toList();
+
+    final entries = buildInterleavedTopEntries(
+      newsStories: newsPairs,
+      columnStories: colPairs,
+      fallbackColumns: const [],
+      newsPerColumn: 4,
+    );
+    // 9 news + 2 columns (inserted after news #4 and news #8) = 11 entries
+    expect(entries.length, 11);
+    expect(entries[0].isColumn, isFalse);
+    expect(entries[3].isColumn, isFalse);
+    expect(entries[4].isColumn, isTrue);
+    expect(entries[4].columnStory, isNotNull);
+    expect(entries[8].isColumn, isFalse);
+    expect(entries[9].isColumn, isTrue);
+    expect(entries[10].isColumn, isFalse);
+
+    // Fallback when overview columns are empty
+    final fbItem = FeedItem(
+      'Fallback Column',
+      DateTime(2026, 10, 22),
+      'Summary',
+      null,
+      null,
+      'https://example.com/col-fb',
+      isColumnist: true,
+    );
+    final fbEntries = buildInterleavedTopEntries(
+      newsStories: newsPairs.take(5).toList(),
+      columnStories: const [],
+      fallbackColumns: [fbItem],
+      newsPerColumn: 4,
+    );
+    expect(fbEntries.length, 6);
+    expect(fbEntries[4].isColumn, isTrue);
+    expect(fbEntries[4].fallbackColumnItem, same(fbItem));
+  });
+
+  test(
+      'Unified Top timeline: buildInterleavedTopEntries round-robin balances TR/EL/EN columns for both overview and fallback columns',
+      () {
+    final ts = DateTime(2026, 12, 3, 12, 0);
+    final newsOv = _buildSampleOverview(storyCount: 24);
+    final newsPairs = newsOv.stories.map((s) => (s, s.sources)).toList();
+
+    (OverviewStory, List<OverviewStorySource>) makeCol(
+      String id,
+      String feedId,
+      String lang,
+    ) {
+      final src = OverviewStorySource(
+        feedId: feedId,
+        feedTitle: feedId,
+        feedLanguage: lang,
+        article: FeedItem(
+          'Col $id',
+          ts,
+          'Summary $id',
+          null,
+          null,
+          'https://example.com/$id',
+          isColumnist: true,
+        ),
+      );
+      final story = OverviewStory(
+        id: id,
+        titleEn: 'Col $id',
+        titleTr: 'Col $id',
+        titleEl: 'Col $id',
+        narrativeEn: 'Narrative $id',
+        narrativeTr: 'Narrative $id',
+        narrativeEl: 'Narrative $id',
+        publishDate: ts,
+        sources: [src],
+      );
+      return (story, [src]);
+    }
+
+    // Uneven input: 6 TR, 2 EL, 2 EN
+    final unevenCols = [
+      for (var i = 1; i <= 6; i++) makeCol('tr-$i', 'yeniduzen', 'tr'),
+      for (var i = 1; i <= 2; i++) makeCol('el-$i', 'philenews', 'el'),
+      for (var i = 1; i <= 2; i++) makeCol('en-$i', 'cyprusmail', 'en'),
+    ];
+
+    final entries = buildInterleavedTopEntries(
+      newsStories: newsPairs,
+      columnStories: unevenCols,
+      fallbackColumns: const [],
+      newsPerColumn: 4,
+    );
+    final interleavedColIds = entries
+        .where((e) => e.isColumn)
+        .map((e) => e.columnStory!.id)
+        .toList();
+
+    // 24 news / 4 = 6 interleaved columns -> exact 2 TR, 2 EL, 2 EN rotation
+    expect(
+      interleavedColIds,
+      ['tr-1', 'el-1', 'en-1', 'tr-2', 'el-2', 'en-2'],
+    );
+
+    // Same round-robin balancing for fallback FeedItems
+    FeedItem makeFb(String id, String feedId, String lang) {
+      final feed = Feed(feedId, feedId, ts, null, null, const [], lang);
+      return FeedItem(
+        id,
+        ts,
+        'Summary',
+        null,
+        null,
+        'https://example.com/$id',
+        isColumnist: true,
+      )..feed = feed;
+    }
+
+    final unevenFb = [
+      for (var i = 1; i <= 6; i++) makeFb('fb-tr-$i', 'yeniduzen', 'tr'),
+      for (var i = 1; i <= 2; i++) makeFb('fb-el-$i', 'philenews', 'el'),
+      for (var i = 1; i <= 2; i++) makeFb('fb-en-$i', 'cyprusmail', 'en'),
+    ];
+    final fbEntries = buildInterleavedTopEntries(
+      newsStories: newsPairs,
+      columnStories: const [],
+      fallbackColumns: unevenFb,
+      newsPerColumn: 4,
+    );
+    final interleavedFbTitles = fbEntries
+        .where((e) => e.isColumn)
+        .map((e) => e.fallbackColumnItem!.title)
+        .toList();
+    expect(
+      interleavedFbTitles,
+      ['fb-tr-1', 'fb-el-1', 'fb-en-1', 'fb-tr-2', 'fb-el-2', 'fb-en-2'],
+    );
+  });
+
+  test(
+      'Top timeline pagination steps 20 -> 40 -> 60 -> 80 (capped at min(80, available)) and produces 100 interleaved entries at 80 news + 20 columns',
+      () {
+    var limit = kTopStoriesPageSize;
+    expect(limit, 20);
+    limit = nextVisibleTopStoriesLimit(currentLimit: limit, availableCount: 85);
+    expect(limit, 40);
+    limit = nextVisibleTopStoriesLimit(currentLimit: limit, availableCount: 85);
+    expect(limit, 60);
+    limit = nextVisibleTopStoriesLimit(currentLimit: limit, availableCount: 85);
+    expect(limit, 80);
+    limit = nextVisibleTopStoriesLimit(currentLimit: limit, availableCount: 85);
+    expect(limit, 80);
+
+    // Caps at availableCount when < 80
+    expect(
+      nextVisibleTopStoriesLimit(currentLimit: 40, availableCount: 53),
+      53,
+    );
+
+    // Full 80 news + 20 columns = 100 timeline entries
+    final newsOv = _buildSampleOverview(storyCount: 80);
+    final colOv = _buildSampleOverview(storyCount: 20);
+    final entries = buildInterleavedTopEntries(
+      newsStories: newsOv.stories.map((s) => (s, s.sources)).toList(),
+      columnStories: colOv.stories.map((s) => (s, s.sources)).toList(),
+      fallbackColumns: const [],
+      newsPerColumn: 4,
+    );
+    expect(entries.length, 100);
+    expect(entries.where((e) => !e.isColumn).length, 80);
+    expect(entries.where((e) => e.isColumn).length, 20);
+  });
+
   testWidgets(
-      'Issue #14: Tab 0 toggles between Top Stories and Top Columns, and ColumnistsView shows All Columns directly with source filter',
+      'Issue #14: Unified Top timeline interleaves Top Columns every 4 news stories without a toggle pill, supports fallback columns, and ColumnistsView shows All Columns directly',
       (WidgetTester tester) async {
-    final storiesOverview = _buildSampleOverview(storyCount: 2);
+    final storiesOverview = _buildSampleOverview(storyCount: 5);
     final columnistsOverview = NewsOverview(
       id: 'latest_columnists',
       generatedAt: DateTime(2026, 10, 22, 12, 0),
@@ -296,6 +473,7 @@ void main() {
           narrativeTr: 'Derinlikli bir köşe yazısı.',
           narrativeEl: 'Ένα ενδιαφέρον άρθρο γνώμης.',
           publishDate: DateTime(2026, 10, 22, 11, 0),
+          topic: 'politics',
           sources: [
             OverviewStorySource(
               feedId: 'philenews',
@@ -329,22 +507,32 @@ void main() {
       ),
     );
     await tester.pump();
+    await tester.pump();
 
-    // Defaults to Top Stories inside Tab 0
-    expect(find.byType(TopModeSegmentedControl), findsOneWidget);
-    expect(find.text('Story Title 0'), findsOneWidget);
+    // No toggle pill, topic chips only, no All Sources pill
+    expect(find.text('Top Columns'), findsNothing);
     expect(find.text('All Topics'), findsOneWidget);
     expect(find.text('All Sources'), findsNothing);
 
-    // Toggle to Top Columns
-    await tester.tap(find.text('Top Columns'));
-    await tester.pump();
-    await tester.pump();
+    // Scroll to the interleaved column card (after 4th news story)
+    await tester.scrollUntilVisible(
+      find.byType(InterleavedColumnCard),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
 
-    expect(find.text('All Topics'), findsNothing);
     expect(find.text('Featured Opinion Column Title'), findsOneWidget);
+    expect(find.text('Column · Nikos'), findsOneWidget);
 
-    // ColumnistsView (Tab 2) renders All Columns directly without a Top Columns toggle
+    // Tapping an OverviewStory column opens OverviewStoryView
+    await tester.tap(find.text('Featured Opinion Column Title'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OverviewStoryView), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // Fallback path: when columnists overview is empty, fallback FeedItem column renders & opens FeedItemView
     final feed = Feed(
       'cyprusmail',
       'Cyprus Mail',
@@ -355,7 +543,7 @@ void main() {
       'en',
     );
     final colItem = FeedItem(
-      'Direct All Columns Article',
+      'Direct Fallback Column Article',
       DateTime(2026, 10, 22, 10, 0),
       'Column summary',
       '<p>Column detail</p>',
@@ -367,6 +555,37 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        home: OverviewView(
+          key: const ValueKey('fallback-overview'),
+          loadCachedCallback: () async => storiesOverview,
+          loadServerCallback: ({bool refresh = false}) async => storiesOverview,
+          loadCachedColumnistsCallback: () async => null,
+          loadServerColumnistsCallback: ({bool refresh = false}) async => null,
+          loadFallbackColumnistsCallback: () async => [colItem],
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    await tester.scrollUntilVisible(
+      find.text('Direct Fallback Column Article'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Column · Elena'), findsOneWidget);
+    await tester.tap(find.text('Direct Fallback Column Article'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FeedItemView), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // ColumnistsView (Tab 2) renders All Columns directly without a Top Columns toggle
+    await tester.pumpWidget(
+      MaterialApp(
+        key: const ValueKey('columnists-app'),
         home: ColumnistsView(
           loadCachedCallback: () async => [colItem],
           loadServerCallback: () async => [colItem],
@@ -377,7 +596,7 @@ void main() {
 
     expect(find.text('All Sources'), findsOneWidget);
     expect(find.text('Top Columns'), findsNothing);
-    expect(find.text('Direct All Columns Article'), findsOneWidget);
+    expect(find.text('Direct Fallback Column Article'), findsOneWidget);
   });
 
   testWidgets(

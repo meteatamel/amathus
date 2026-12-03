@@ -1630,10 +1630,8 @@ class ColumnistBadgePill extends StatelessWidget {
 }
 
 class UnifiedNewsFilterBar extends StatelessWidget {
-  final Widget? leadingWidget;
   final bool showSourceFilter;
   final bool showNewspaperSelector;
-  final bool showTopicChips;
   final Map<String, int>? countsBySource;
   final Map<String, int>? countsByNewspaper;
   final Map<String, int>? countsByTopic;
@@ -1641,10 +1639,8 @@ class UnifiedNewsFilterBar extends StatelessWidget {
 
   const UnifiedNewsFilterBar({
     super.key,
-    this.leadingWidget,
     this.showSourceFilter = true,
     this.showNewspaperSelector = false,
-    this.showTopicChips = true,
     this.countsBySource,
     this.countsByNewspaper,
     this.countsByTopic,
@@ -1688,56 +1684,41 @@ class UnifiedNewsFilterBar extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (leadingWidget != null) ...[
-                        leadingWidget!,
-                        if (showSourceFilter || showTopicChips) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            width: 1,
-                            height: 20,
-                            color: const Color(0xFFE2E8F0),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                      ],
                       if (showSourceFilter) ...[
                         _SourcesTriggerPill(
                           showNewspaperSelector: showNewspaperSelector,
-                          showTopicsInSheet: showTopicChips,
+                          showTopicsInSheet: true,
                           countsBySource: countsBySource,
                           countsByNewspaper: countsByNewspaper,
                           countsByTopic: countsByTopic,
                           allowedNewspaperIdsListenable:
                               allowedNewspaperIdsListenable,
                         ),
-                        if (showTopicChips) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            width: 1,
-                            height: 20,
-                            color: const Color(0xFFE2E8F0),
-                          ),
-                          const SizedBox(width: 8),
-                        ],
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 1,
+                          height: 20,
+                          color: const Color(0xFFE2E8F0),
+                        ),
+                        const SizedBox(width: 8),
                       ],
-                      if (showTopicChips)
-                        for (var i = 0; i < visibleCodes.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 5),
-                          _TopicChipButton(
-                            topicCode: visibleCodes[i],
-                            selected: selectedTopic == visibleCodes[i],
-                            count: null,
-                            showLabel: true,
-                            onTap: () {
-                              final code = visibleCodes[i];
-                              if (selectedTopic == code && code != 'all') {
-                                Constants.setSelectedTopic('all');
-                              } else {
-                                Constants.setSelectedTopic(code);
-                              }
-                            },
-                          ),
-                        ],
+                      for (var i = 0; i < visibleCodes.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 5),
+                        _TopicChipButton(
+                          topicCode: visibleCodes[i],
+                          selected: selectedTopic == visibleCodes[i],
+                          count: null,
+                          showLabel: true,
+                          onTap: () {
+                            final code = visibleCodes[i];
+                            if (selectedTopic == code && code != 'all') {
+                              Constants.setSelectedTopic('all');
+                            } else {
+                              Constants.setSelectedTopic(code);
+                            }
+                          },
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -1746,103 +1727,6 @@ class UnifiedNewsFilterBar extends StatelessWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class TopModeSegmentedControl extends StatelessWidget {
-  final ValueNotifier<String> modeNotifier;
-
-  const TopModeSegmentedControl({super.key, required this.modeNotifier});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        modeNotifier,
-        Constants.languageNotifier,
-      ]),
-      builder: (context, _) {
-        final isStories = modeNotifier.value != 'columns';
-        const activeNavy = Color(0xFF0F2942);
-
-        return Container(
-          padding: const EdgeInsets.all(2.5),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: const Color(0xFFCBD5E1)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildSegment(
-                icon: isStories
-                    ? Icons.auto_awesome_rounded
-                    : Icons.auto_awesome_outlined,
-                label: Constants.OVERVIEW,
-                selected: isStories,
-                activeNavy: activeNavy,
-                onTap: () => modeNotifier.value = 'stories',
-              ),
-              const SizedBox(width: 2),
-              _buildSegment(
-                icon: !isStories
-                    ? Icons.edit_note_rounded
-                    : Icons.edit_note_outlined,
-                label: Constants.TOP_COLUMNS,
-                selected: !isStories,
-                activeNavy: activeNavy,
-                onTap: () => modeNotifier.value = 'columns',
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildSegment({
-    required IconData icon,
-    required String label,
-    required bool selected,
-    required Color activeNavy,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOutCubic,
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
-          decoration: BoxDecoration(
-            color: selected ? activeNavy : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 13.5,
-                color: selected ? Colors.white : const Color(0xFF475569),
-              ),
-              const SizedBox(width: 4.5),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                  color: selected ? Colors.white : const Color(0xFF334155),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

@@ -27,7 +27,6 @@ void main() {
     Constants.setSelectedTopic('all');
     Constants.setOverviewTranslateLanguage(null);
     Constants.newsViewModeNotifier.value = 'top';
-    Constants.topTabModeNotifier.value = 'stories';
     Constants.columnistsViewModeNotifier.value = 'latest';
     Constants.feedbackPromptDismissedNotifier.value = false;
     ConnectivityController.instance.setOfflineForTesting(false);
@@ -43,11 +42,9 @@ void main() {
 
     await tester.pumpWidget(const AmathusApp());
 
-    // Turkish labels: Kıbrıs İki Toplumlu Haberler (AppBar header), Öne Çıkanlar / Tüm Haberler / Tüm Köşe Yazıları (bottom tabs), Öne Çıkan Haberler & Öne Çıkan Köşe Yazıları (Top toggle), Tüm Konular (topic chips)
+    // Turkish labels: Kıbrıs İki Toplumlu Haberler (AppBar header), Öne Çıkanlar / Tüm Haberler / Tüm Köşe Yazıları (bottom tabs), Tüm Konular (topic chips only on Top tab)
     expect(find.text('Kıbrıs İki Toplumlu Haberler'), findsOneWidget);
     expect(find.text('Öne Çıkanlar'), findsOneWidget);
-    expect(find.text('Öne Çıkan Haberler'), findsOneWidget);
-    expect(find.text('Öne Çıkan Köşe Yazıları'), findsOneWidget);
     expect(find.text('Tüm Haberler'), findsOneWidget);
     expect(find.text('Tüm Köşe Yazıları'), findsOneWidget);
     expect(find.text('Tüm Kaynaklar'), findsNothing);
@@ -59,8 +56,6 @@ void main() {
 
     expect(find.text('Δικοινοτικές Ειδήσεις Κύπρου'), findsOneWidget);
     expect(find.text('Κυριότερα'), findsOneWidget);
-    expect(find.text('Κυριότερες Ειδήσεις'), findsOneWidget);
-    expect(find.text('Κυριότερα Άρθρα Γνώμης'), findsOneWidget);
     expect(find.text('Όλες οι Ειδήσεις'), findsOneWidget);
     expect(find.text('Όλα τα Άρθρα Γνώμης'), findsOneWidget);
     expect(find.text('Όλες οι Πηγές'), findsNothing);
@@ -72,8 +67,6 @@ void main() {
 
     expect(find.text('Cyprus Bicommunal News'), findsOneWidget);
     expect(find.text('Top'), findsOneWidget);
-    expect(find.text('Top Stories'), findsOneWidget);
-    expect(find.text('Top Columns'), findsOneWidget);
     expect(find.text('All News'), findsOneWidget);
     expect(find.text('All Columns'), findsOneWidget);
     expect(find.text('All Sources'), findsNothing);
