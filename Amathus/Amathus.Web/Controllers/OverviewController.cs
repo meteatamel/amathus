@@ -17,6 +17,7 @@ using System.Threading.Tasks;
 using Amathus.Common.FeedStore;
 using Amathus.Common.Overview;
 using Amathus.Common.Util;
+using Amathus.Common.Weather;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 
@@ -31,16 +32,45 @@ namespace Amathus.Web.Controllers
 
         private readonly IFeedStore _feedStore;
         private readonly IOverviewAnalyzer _overviewAnalyzer;
+        private readonly IWeatherService _weatherService;
         private readonly ILogger<OverviewController> _logger;
 
         public OverviewController(
             IFeedStore feedStore,
             IOverviewAnalyzer overviewAnalyzer,
-            ILogger<OverviewController> logger)
+            ILogger<OverviewController> logger,
+            IWeatherService weatherService = null)
         {
             _feedStore = feedStore;
             _overviewAnalyzer = overviewAnalyzer;
             _logger = logger;
+            _weatherService = weatherService;
+        }
+
+        private async Task<bool> EnsureWeatherAttachedAsync(NewsOverview overview, bool columnists)
+        {
+            if (columnists || overview == null || _weatherService == null)
+            {
+                return false;
+            }
+            if (overview.Weather?.Cities != null && overview.Weather.Cities.Count > 0)
+            {
+                return false;
+            }
+            try
+            {
+                var weather = await _weatherService.GetCyprusWeatherAsync();
+                if (weather?.Cities != null && weather.Cities.Count > 0)
+                {
+                    overview.Weather = weather;
+                    return true;
+                }
+            }
+            catch
+            {
+                // Best effort; never fail overview endpoint if weather fetch fails
+            }
+            return false;
         }
 
         [HttpGet]
@@ -55,9 +85,10 @@ namespace Amathus.Web.Controllers
             {
                 var copy = existing.Copy();
                 EnsureStoryTopicsPopulated(copy);
+                bool weatherAttached = await EnsureWeatherAttachedAsync(copy, columnists);
                 bool storiesRepaired = await OverviewAnalyzer.EnsureStoriesTranslatedAsync(copy);
                 bool podcastRebuilt = PodcastScriptBuilder.EnsurePodcastPopulated(copy, edition);
-                if (storiesRepaired || podcastRebuilt)
+                if (weatherAttached || storiesRepaired || podcastRebuilt)
                 {
                     _ = _feedStore.SaveOverviewAsync(copy);
                 }

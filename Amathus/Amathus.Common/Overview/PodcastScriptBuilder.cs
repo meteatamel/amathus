@@ -15,6 +15,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Amathus.Common.Weather;
 
 namespace Amathus.Common.Overview
 {
@@ -28,6 +29,7 @@ namespace Amathus.Common.Overview
 
     public static class PodcastScriptBuilder
     {
+        public const string WeatherStoryId = "weather";
         private static readonly HashSet<string> NorthEnglishFeedIds = new(StringComparer.OrdinalIgnoreCase)
         {
             "cyprustoday",
@@ -376,6 +378,8 @@ namespace Amathus.Common.Overview
             bool editionChanged = !string.IsNullOrWhiteSpace(previousEdition) &&
                                   !string.Equals(previousEdition, targetEdition, StringComparison.OrdinalIgnoreCase);
             overview.Edition = targetEdition;
+            bool hasWeatherData = !isColumnists && overview.Weather?.Cities != null && overview.Weather.Cities.Count > 0;
+
             if (forceRebuild ||
                 editionChanged ||
                 overview.PodcastTurns == null ||
@@ -387,25 +391,66 @@ namespace Amathus.Common.Overview
                 return true;
             }
 
-            // Ensure StoryId is populated on story turns (turns 2 .. N-3)
+            bool modified = false;
+
+            // Ensure StoryId is populated on story turns (preserving existing single weather turn)
+            int existingWeatherTurnCount = overview.PodcastTurns.Count(t =>
+                t != null && string.Equals(t.StoryId, WeatherStoryId, StringComparison.OrdinalIgnoreCase));
+
+            if (hasWeatherData && existingWeatherTurnCount > 1)
+            {
+                overview.PodcastTurns.RemoveAll(t =>
+                    t != null && string.Equals(t.StoryId, WeatherStoryId, StringComparison.OrdinalIgnoreCase));
+                existingWeatherTurnCount = 0;
+                modified = true;
+            }
+
+            bool hasWeatherTurns = existingWeatherTurnCount > 0;
+
+            int storyCursor = 0;
             for (int i = 0; i < overview.PodcastTurns.Count; i++)
             {
                 var turn = overview.PodcastTurns[i];
                 if (turn == null) continue;
+                if (string.Equals(turn.StoryId, WeatherStoryId, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
                 if (i < 2 || i >= overview.PodcastTurns.Count - 2)
                 {
                     turn.StoryId = null;
                 }
                 else
                 {
-                    int storyIdx = (i - 2) / 2;
+                    int storyIdx = storyCursor / 2;
+                    storyCursor++;
                     if (storyIdx >= 0 && storyIdx < topStories.Count)
                     {
                         turn.StoryId = topStories[storyIdx].Id;
                     }
                 }
             }
-            return false;
+
+            // Splice weather segment right before the final 2 closing turns when weather data is available
+            if (hasWeatherData && !hasWeatherTurns && overview.PodcastTurns.Count >= 4)
+            {
+                var weatherTurns = BuildWeatherTurns(overview.Weather, targetEdition);
+                if (weatherTurns.Count > 0)
+                {
+                    int insertAt = overview.PodcastTurns.Count - 2;
+                    overview.PodcastTurns.InsertRange(insertAt, weatherTurns);
+                    for (int i = 0; i < overview.PodcastTurns.Count; i++)
+                    {
+                        if (overview.PodcastTurns[i] != null)
+                        {
+                            overview.PodcastTurns[i].Index = i;
+                        }
+                    }
+                    modified = true;
+                }
+            }
+
+            return modified;
         }
 
         public static List<PodcastDialogueTurn> BuildTurns(NewsOverview overview, string edition = null)
@@ -492,6 +537,17 @@ namespace Amathus.Common.Overview
                 });
             }
 
+            // Optional Cyprus Weather segment right before closing sign-off
+            if (!isColumnists && overview?.Weather?.Cities != null && overview.Weather.Cities.Count > 0)
+            {
+                var weatherTurns = BuildWeatherTurns(overview.Weather, resolvedEdition);
+                foreach (var wt in weatherTurns)
+                {
+                    wt.Index = turnIndex++;
+                    turns.Add(wt);
+                }
+            }
+
             // Closing Turn 1: Host A Wrap-up
             turns.Add(new PodcastDialogueTurn
             {
@@ -521,6 +577,139 @@ namespace Amathus.Common.Overview
             });
 
             return turns;
+        }
+
+        public static List<PodcastDialogueTurn> BuildWeatherTurns(WeatherSnapshot weather, string edition = null)
+        {
+            var result = new List<PodcastDialogueTurn>();
+            if (weather?.Cities == null || weather.Cities.Count == 0)
+            {
+                return result;
+            }
+
+            var resolvedEdition = ResolveEdition(weather.FetchedAt, edition);
+            var nicosia = weather.Cities.FirstOrDefault(c => string.Equals(c.Id, "nicosia", StringComparison.OrdinalIgnoreCase))
+                          ?? weather.Cities.First();
+
+            var northPool = weather.Cities
+                .Where(c => string.Equals(c.Id, "kyrenia", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(c.Id, "famagusta", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            var southPool = weather.Cities
+                .Where(c => string.Equals(c.Id, "limassol", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(c.Id, "larnaca", StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(c.Id, "paphos", StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            int editionOffset = resolvedEdition switch
+            {
+                "morning" => 1,
+                "midday" => 2,
+                _ => 3
+            };
+            int seed = Math.Abs((weather.FetchedAt.DayOfYear * 7) + (editionOffset * 13));
+            var northCity = northPool.Count > 0 ? northPool[seed % northPool.Count] : null;
+            var southCity = southPool.Count > 0 ? southPool[(seed / 2) % southPool.Count] : null;
+
+            int nicosiaTemp = resolvedEdition == "evening"
+                ? (int)Math.Round(nicosia.TomorrowMaxC ?? nicosia.TodayMaxC)
+                : (int)Math.Round(nicosia.TodayMaxC);
+            int nicosiaLow = (int)Math.Round(nicosia.TodayMinC);
+
+            var rawCondEn = (resolvedEdition == "evening" ? (nicosia.TomorrowConditionEn ?? nicosia.ConditionEn) : nicosia.ConditionEn ?? "mild weather").ToLowerInvariant();
+            var condEn = rawCondEn == "overcast" ? "overcast skies" : rawCondEn;
+            var condTr = (resolvedEdition == "evening" ? (nicosia.TomorrowConditionTr ?? nicosia.ConditionTr) : nicosia.ConditionTr ?? "ılıman").ToLowerInvariant();
+            var condEl = (resolvedEdition == "evening" ? (nicosia.TomorrowConditionEl ?? nicosia.ConditionEl) : nicosia.ConditionEl ?? "ήπιος").ToLowerInvariant();
+
+            string northPartEn = string.Empty, northPartTr = string.Empty, northPartEl = string.Empty;
+            string southPartEn = string.Empty, southPartTr = string.Empty, southPartEl = string.Empty;
+
+            if (southCity != null)
+            {
+                int sTemp = resolvedEdition == "evening"
+                    ? (int)Math.Round(southCity.TomorrowMaxC ?? southCity.TodayMaxC)
+                    : (int)Math.Round(southCity.TodayMaxC);
+                southPartEn = $", {sTemp} in {southCity.NameEn}";
+                southPartTr = $", {TurkishLocative(southCity.NameTr)} {sTemp}";
+                southPartEl = $", {sTemp} {GreekLocative(southCity.Id, southCity.NameEl)}";
+            }
+
+            if (northCity != null)
+            {
+                int nTemp = resolvedEdition == "evening"
+                    ? (int)Math.Round(northCity.TomorrowMaxC ?? northCity.TodayMaxC)
+                    : (int)Math.Round(northCity.TodayMaxC);
+                northPartEn = $", and {nTemp} in {northCity.NameEn}";
+                northPartTr = $" ve {TurkishLocative(northCity.NameTr)} {nTemp}";
+                northPartEl = $" και {nTemp} {GreekLocative(northCity.Id, northCity.NameEl)}";
+            }
+
+            var topAdvisory = weather.Advisories?.FirstOrDefault();
+            var advisoryEn = topAdvisory != null ? $" {EnsureEndPunctuation(topAdvisory.TitleEn)}" : string.Empty;
+            var advisoryTr = topAdvisory != null ? $" {EnsureEndPunctuation(topAdvisory.TitleTr)}" : string.Empty;
+            var advisoryEl = topAdvisory != null ? $" {EnsureEndPunctuation(topAdvisory.TitleEl)}" : string.Empty;
+
+            string textEn, textTr, textEl;
+            if (resolvedEdition == "evening")
+            {
+                textEn = $"Before we wrap up, a quick Cyprus weather update: tonight dips to {nicosiaLow} degrees inland, and tomorrow brings {condEn} with highs around {nicosiaTemp} in Nicosia{southPartEn}{northPartEn}.{advisoryEn}";
+                textTr = $"Kapanıştan önce Kıbrıs hava durumuna kısaca bakalım: bu gece iç kesimler {nicosiaLow} dereceye inerken yarın ada genelinde {condTr} bir hava bekleniyor; sıcaklık Lefkoşa'da {nicosiaTemp}{southPartTr}{northPartTr} derece civarında olacak.{advisoryTr}";
+                textEl = $"Πριν κλείσουμε, μια γρήγορη ματιά στον καιρό της Κύπρου: απόψε η θερμοκρασία πέφτει στους {nicosiaLow} βαθμούς στο εσωτερικό, ενώ αύριο ο καιρός θα είναι {condEl} με μέγιστη γύρω στους {nicosiaTemp} στη Λευκωσία{southPartEl}{northPartEl}.{advisoryEl}";
+            }
+            else if (resolvedEdition == "midday")
+            {
+                textEn = $"Before we wrap up, a quick Cyprus weather check: it is {condEn} across the island this afternoon, with highs near {nicosiaTemp} degrees in Nicosia{southPartEn}{northPartEn}.{advisoryEn}";
+                textTr = $"Kapanıştan önce Kıbrıs hava durumuna kısaca bakalım: bu öğleden sonra ada genelinde {condTr} bir hava hakim; sıcaklık Lefkoşa'da {nicosiaTemp}{southPartTr}{northPartTr} derece civarında.{advisoryTr}";
+                textEl = $"Πριν κλείσουμε, μια γρήγορη ματιά στον καιρό της Κύπρου: αυτό το μεσημέρι ο καιρός είναι {condEl} στο νησί, με τη θερμοκρασία γύρω στους {nicosiaTemp} βαθμούς στη Λευκωσία{southPartEl}{northPartEl}.{advisoryEl}";
+            }
+            else
+            {
+                textEn = $"Before we wrap up, a quick look at the Cyprus weather: expect {condEn} across the island today, with highs around {nicosiaTemp} degrees in Nicosia{southPartEn}{northPartEn}.{advisoryEn}";
+                textTr = $"Kapanıştan önce Kıbrıs hava durumuna kısaca bakalım: bugün ada genelinde {condTr} bir hava bekleniyor; sıcaklık Lefkoşa'da {nicosiaTemp}{southPartTr}{northPartTr} derece civarında olacak.{advisoryTr}";
+                textEl = $"Πριν κλείσουμε, μια γρήγορη ματιά στον καιρό της Κύπρου: σήμερα ο καιρός θα είναι {condEl} στο νησί, με τη θερμοκρασία γύρω στους {nicosiaTemp} βαθμούς στη Λευκωσία{southPartEl}{northPartEl}.{advisoryEl}";
+            }
+
+            result.Add(new PodcastDialogueTurn
+            {
+                Speaker = "B",
+                StoryId = WeatherStoryId,
+                SpeakerNameEl = string.Empty,
+                SpeakerNameTr = string.Empty,
+                SpeakerNameEn = string.Empty,
+                TextEn = textEn.Trim(),
+                TextTr = textTr.Trim(),
+                TextEl = textEl.Trim()
+            });
+
+            return result;
+        }
+
+        private static string TurkishLocative(string cityName)
+        {
+            return cityName switch
+            {
+                "Limasol" => "Limasol'da",
+                "Larnaka" => "Larnaka'da",
+                "Baf" => "Baf'ta",
+                "Girne" => "Girne'de",
+                "Gazimağusa" => "Gazimağusa'da",
+                "Trodos" => "Trodos'ta",
+                _ => $"{cityName}'da"
+            };
+        }
+
+        private static string GreekLocative(string cityId, string fallbackName)
+        {
+            return (cityId ?? string.Empty).ToLowerInvariant() switch
+            {
+                "limassol" => "στη Λεμεσό",
+                "larnaca" => "στη Λάρνακα",
+                "paphos" => "στην Πάφο",
+                "kyrenia" => "στην Κερύνεια",
+                "famagusta" => "στην Αμμόχωστο",
+                "troodos" => "στο Τρόοδος",
+                _ => $"σε {fallbackName}"
+            };
         }
 
         private static string BuildOpeningHostAEl(string edition, NewsOverview overview, List<OverviewStory> stories, int variant)

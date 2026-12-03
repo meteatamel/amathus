@@ -19,6 +19,7 @@ using Amathus.Common.Notifications;
 using Amathus.Common.Overview;
 using Amathus.Common.Reader;
 using Amathus.Common.Sources;
+using Amathus.Common.Weather;
 using Amathus.Web.HostedServices;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -61,11 +62,18 @@ namespace Amathus.Web
                     options.SerializerSettings.ContractResolver = new DefaultContractResolver();
                 });
 
+            services.AddSingleton<IWeatherService>(container =>
+            {
+                var logger = container.GetRequiredService<ILogger<OpenMeteoWeatherService>>();
+                return new OpenMeteoWeatherService(logger);
+            });
+
             services.AddSingleton<IOverviewAnalyzer>(container =>
             {
                 var logger = container.GetRequiredService<ILogger<OverviewAnalyzer>>();
+                var weatherService = container.GetRequiredService<IWeatherService>();
                 var projectId = Configuration["Amathus:ProjectId"] ?? "events-atamel";
-                return new OverviewAnalyzer(projectId, logger);
+                return new OverviewAnalyzer(projectId, logger, weatherService: weatherService);
             });
 
             services.AddSingleton<FcmNotificationService>(container =>

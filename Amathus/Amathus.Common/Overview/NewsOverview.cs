@@ -16,6 +16,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Amathus.Common.Feeds;
 using Amathus.Common.FeedStore;
+using Amathus.Common.Weather;
 using Google.Cloud.Firestore;
 
 namespace Amathus.Common.Overview
@@ -53,11 +54,15 @@ namespace Amathus.Common.Overview
         [FirestoreProperty]
         public List<PodcastDialogueTurn> PodcastTurns { get; set; } = new List<PodcastDialogueTurn>();
 
+        [FirestoreProperty]
+        public WeatherSnapshot Weather { get; set; }
+
         public NewsOverview Copy()
         {
             var copy = (NewsOverview)MemberwiseClone();
             copy.Stories = Stories?.Select(s => s.Copy()).ToList() ?? new List<OverviewStory>();
             copy.PodcastTurns = PodcastTurns?.Select(t => t.Copy()).ToList() ?? new List<PodcastDialogueTurn>();
+            copy.Weather = Weather?.Copy();
             return copy;
         }
     }

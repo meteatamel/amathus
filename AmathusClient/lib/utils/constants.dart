@@ -12,6 +12,7 @@ const String URL_MAIN = String.fromEnvironment(
 const String URL_FEEDS = "$URL_MAIN/feeds";
 const String URL_FEED_ITEMS = "$URL_MAIN/feeditems";
 const String URL_OVERVIEW = "$URL_MAIN/overview";
+const String URL_WEATHER = "$URL_MAIN/weather";
 const String URL_PODCAST_AUDIO = "$URL_MAIN/overview/podcast/audio";
 const String URL_TRANSLATE = "$URL_MAIN/translate";
 const String URL_NOTIFICATIONS_PREFERENCES =
@@ -27,6 +28,8 @@ const String FEED_ITEMS_COLUMNISTS_KEY = "feed_items_columnists_v1.json";
 const String FEED_ITEMS_BY_ID_PREFIX = "feed_items_by_id_v1_";
 const String OVERVIEW_STORAGE_KEY = "news_overview_v1.json";
 const String COLUMNISTS_OVERVIEW_STORAGE_KEY = "columnists_overview_v1.json";
+const String WEATHER_STORAGE_KEY = "cyprus_weather_v1.json";
+const String SELECTED_WEATHER_CITY_PREF_KEY = "selected_weather_city_v1";
 const String LANGUAGE_PREF_KEY = "app_language";
 const String SHOW_ORIGINAL_PREF_KEY = "show_original";
 const String SOURCE_LANGUAGE_PREF_KEY = "source_language";
@@ -81,6 +84,22 @@ final ValueNotifier<bool> installBannerDismissedNotifier =
 final ValueNotifier<bool> feedbackPromptDismissedNotifier =
     ValueNotifier<bool>(false);
 
+// User's preferred Cyprus city for the compact weather strip
+final ValueNotifier<String> selectedWeatherCityNotifier =
+    ValueNotifier<String>('nicosia');
+
+Future<void> setSelectedWeatherCity(String cityId) async {
+  final normalized = cityId.trim().toLowerCase();
+  if (normalized.isEmpty) return;
+  selectedWeatherCityNotifier.value = normalized;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(SELECTED_WEATHER_CITY_PREF_KEY, normalized);
+  } catch (_) {
+    // Ignore storage write errors
+  }
+}
+
 void dismissFeedbackPromptForSession() {
   feedbackPromptDismissedNotifier.value = true;
 }
@@ -133,6 +152,10 @@ Future<void> initLanguage() async {
   }
   installBannerDismissedNotifier.value =
       prefs.getBool(INSTALL_BANNER_DISMISSED_PREF_KEY) ?? false;
+  final savedWeatherCity = prefs.getString(SELECTED_WEATHER_CITY_PREF_KEY);
+  if (savedWeatherCity != null && savedWeatherCity.trim().isNotEmpty) {
+    selectedWeatherCityNotifier.value = savedWeatherCity.trim().toLowerCase();
+  }
 }
 
 Future<void> dismissInstallBanner() async {
@@ -1205,6 +1228,92 @@ String get URL_ERROR => _trElEn(
       "Δεν ήταν δυνατό το άνοιγμα του συνδέσμου",
       "Could not open link",
     );
+
+// weather
+String get CYPRUS_WEATHER => _trElEn(
+      "Kıbrıs Hava Durumu",
+      "Καιρός στην Κύπρο",
+      "Cyprus Weather",
+    );
+String get WEATHER_MORE_DETAILS => _trElEn(
+      "Daha Fazla Detay",
+      "Περισσότερες λεπτομέρειες",
+      "More Details",
+    );
+String get WEATHER_FEELS_LIKE => _trElEn(
+      "Hissedilen",
+      "Αίσθηση",
+      "Feels like",
+    );
+String get WEATHER_WIND => _trElEn(
+      "Rüzgar",
+      "Άνεμος",
+      "Wind",
+    );
+String get WEATHER_HUMIDITY => _trElEn(
+      "Nem",
+      "Υγρασία",
+      "Humidity",
+    );
+String get WEATHER_UV => _trElEn(
+      "UV",
+      "UV",
+      "UV",
+    );
+String get WEATHER_SEA_TEMP => _trElEn(
+      "Deniz",
+      "Θάλασσα",
+      "Sea",
+    );
+String get WEATHER_DUST => _trElEn(
+      "Toz",
+      "Σκόνη",
+      "Dust",
+    );
+String get WEATHER_AIR_QUALITY => _trElEn(
+      "Hava Kalitesi",
+      "Ποιότητα αέρα",
+      "Air Quality",
+    );
+String get WEATHER_RAIN_CHANCE => _trElEn(
+      "Yağış",
+      "Βροχή",
+      "Rain",
+    );
+String get WEATHER_FORECAST_5DAY => _trElEn(
+      "5 Günlük Tahmin",
+      "Πρόγνωση 5 ημερών",
+      "5-Day Forecast",
+    );
+String get WEATHER_ISLAND_COMPARISON => _trElEn(
+      "Ada Geneli",
+      "Σε όλο το νησί",
+      "Across Cyprus",
+    );
+String get WEATHER_TODAY => _trElEn("Bugün", "Σήμερα", "Today");
+String get WEATHER_TOMORROW => _trElEn("Yarın", "Αύριο", "Tomorrow");
+String get WEATHER_SOURCE_ATTRIBUTION => _trElEn(
+      "Veri: Open-Meteo • Avrupa/Lefkoşa saati",
+      "Δεδομένα: Open-Meteo • Ώρα Κύπρου",
+      "Data: Open-Meteo • Cyprus time",
+    );
+String weatherAqiLabel(int aqi) {
+  if (aqi <= 20) return _trElEn("İyi", "Καλή", "Good");
+  if (aqi <= 40) return _trElEn("Orta", "Μέτρια", "Fair");
+  if (aqi <= 60) return _trElEn("Hassas", "Μέτρια", "Moderate");
+  if (aqi <= 80) return _trElEn("Kötü", "Κακή", "Poor");
+  return _trElEn("Çok Kötü", "Πολύ κακή", "Very Poor");
+}
+String weatherRegionLabel(String region) {
+  switch (region.toLowerCase()) {
+    case 'coast':
+      return _trElEn("Sahil", "Παράλια", "Coast");
+    case 'mountain':
+      return _trElEn("Dağlık", "Ορεινά", "Mountains");
+    default:
+      return _trElEn("İç Kesim", "Εσωτερικό", "Inland");
+  }
+}
 
 const Set<String> _darkLogoFeedIds = {
   'cyprustoday',

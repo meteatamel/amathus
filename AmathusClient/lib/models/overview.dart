@@ -1,5 +1,6 @@
 import 'package:amathus/models/feed.dart';
 import 'package:amathus/models/feeditem.dart';
+import 'package:amathus/models/weather.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
 
 class NewsOverview {
@@ -13,6 +14,7 @@ class NewsOverview {
   final String edition;
   final List<OverviewStory> stories;
   final List<PodcastDialogueTurn> podcastTurns;
+  final WeatherSnapshot? weather;
 
   NewsOverview({
     required this.id,
@@ -25,6 +27,7 @@ class NewsOverview {
     this.edition = '',
     required this.stories,
     this.podcastTurns = const [],
+    this.weather,
   });
 
   static String currentCyprusEdition([DateTime? nowUtc]) {
@@ -171,6 +174,7 @@ class NewsOverview {
   factory NewsOverview.fromJson(Map<String, dynamic> json) {
     final rawStories = (json['Stories'] as List<dynamic>?) ?? const [];
     final rawTurns = (json['PodcastTurns'] as List<dynamic>?) ?? const [];
+    final rawWeather = json['Weather'] ?? json['weather'];
     final overview = NewsOverview(
       id: (json['Id'] as String?) ?? 'latest',
       generatedAt: DateTime.tryParse((json['GeneratedAt'] as String?) ?? '') ??
@@ -188,6 +192,9 @@ class NewsOverview {
       podcastTurns: rawTurns
           .map((e) => PodcastDialogueTurn.fromJson(e as Map<String, dynamic>))
           .toList(),
+      weather: rawWeather is Map<String, dynamic>
+          ? WeatherSnapshot.fromJson(rawWeather)
+          : null,
     );
     overview.orderCyprusFirstThenWorld();
     return overview;
@@ -204,6 +211,7 @@ class NewsOverview {
         'Edition': edition,
         'Stories': stories.map((e) => e.toJson()).toList(),
         'PodcastTurns': podcastTurns.map((e) => e.toJson()).toList(),
+        if (weather != null) 'Weather': weather!.toJson(),
       };
 }
 

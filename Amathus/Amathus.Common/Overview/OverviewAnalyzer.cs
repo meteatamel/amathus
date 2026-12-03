@@ -27,6 +27,7 @@ using Amathus.Common.Feeds;
 using Amathus.Common.FeedStore;
 using Amathus.Common.Translation;
 using Amathus.Common.Util;
+using Amathus.Common.Weather;
 using Google.Apis.Auth.OAuth2;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
@@ -73,13 +74,19 @@ namespace Amathus.Common.Overview
         private readonly string _projectId;
         private readonly string _location;
         private readonly ILogger _logger;
+        private readonly IWeatherService _weatherService;
 
-        public OverviewAnalyzer(string projectId = "events-atamel", ILogger logger = null, string location = "europe-west1")
+        public OverviewAnalyzer(
+            string projectId = "events-atamel",
+            ILogger logger = null,
+            string location = "europe-west1",
+            IWeatherService weatherService = null)
         {
             _projectId = string.IsNullOrWhiteSpace(projectId) ? "events-atamel" : projectId;
             GeminiTranslationService.Configure(projectId: _projectId, logger: logger);
             _location = string.IsNullOrWhiteSpace(location) ? "europe-west1" : location;
             _logger = logger;
+            _weatherService = weatherService ?? new OpenMeteoWeatherService();
         }
 
         private class CandidateArticle
@@ -116,6 +123,9 @@ namespace Amathus.Common.Overview
         {
             [JsonProperty("speaker")]
             public string Speaker { get; set; }
+
+            [JsonProperty("storyId")]
+            public string StoryId { get; set; }
 
             [JsonProperty("textEn")]
             public string TextEn { get; set; }
@@ -181,13 +191,30 @@ namespace Amathus.Common.Overview
                 };
             }
 
+            WeatherSnapshot weather = null;
+            if (!columnistsOnly && _weatherService != null)
+            {
+                try
+                {
+                    weather = await _weatherService.GetCyprusWeatherAsync();
+                }
+                catch (Exception ex)
+                {
+                    _logger?.LogWarning($"Unable to fetch Cyprus weather for overview/podcast: {ex.Message}");
+                }
+            }
+
             // 1. Try Gemini via Vertex AI (or GEMINI_API_KEY)
             try
             {
-                var geminiOverview = await TryAnalyzeWithGeminiAsync(candidates, validFeeds.Count, totalArticles, columnistsOnly);
+                var geminiOverview = await TryAnalyzeWithGeminiAsync(candidates, validFeeds.Count, totalArticles, columnistsOnly, weather);
                 if (geminiOverview != null && geminiOverview.Stories != null && geminiOverview.Stories.Count > 0)
                 {
                     geminiOverview.Id = overviewId;
+                    if (geminiOverview.Weather == null && weather != null)
+                    {
+                        geminiOverview.Weather = weather;
+                    }
                     PodcastScriptBuilder.EnsurePodcastPopulated(geminiOverview);
                     _logger?.LogInformation($"Successfully generated overview (columnistsOnly={columnistsOnly}) via Gemini with {geminiOverview.Stories.Count} top stories.");
                     return geminiOverview;
@@ -207,6 +234,7 @@ namespace Amathus.Common.Overview
                 minStories: Math.Min(targetStories, candidates.Count),
                 maxStories: targetStories);
             fallbackOverview.Id = overviewId;
+            fallbackOverview.Weather = weather;
             PodcastScriptBuilder.EnsurePodcastPopulated(fallbackOverview);
             _logger?.LogInformation($"Generated overview (columnistsOnly={columnistsOnly}) via fallback analyzer with {fallbackOverview.Stories.Count} top stories.");
             return fallbackOverview;
@@ -451,12 +479,13 @@ namespace Amathus.Common.Overview
             List<CandidateArticle> candidates,
             int totalFeeds,
             int totalArticles,
-            bool columnistsOnly = false)
+            bool columnistsOnly = false,
+            WeatherSnapshot weather = null)
         {
             var promptCandidates = columnistsOnly
                 ? candidates
                 : candidates.Take(MaxGeminiNewsPromptCandidates).ToList();
-            var prompt = BuildGeminiPrompt(promptCandidates, totalFeeds, columnistsOnly);
+            var prompt = BuildGeminiPrompt(promptCandidates, totalFeeds, columnistsOnly, weather);
             GeminiOverviewResult parsed = null;
 
             var apiKey = Environment.GetEnvironmentVariable("GEMINI_API_KEY");
@@ -669,6 +698,9 @@ namespace Amathus.Common.Overview
                     {
                         Index = idx++,
                         Speaker = spk,
+                        StoryId = string.Equals(pt.StoryId?.Trim(), PodcastScriptBuilder.WeatherStoryId, StringComparison.OrdinalIgnoreCase)
+                            ? PodcastScriptBuilder.WeatherStoryId
+                            : null,
                         SpeakerNameEl = string.Empty,
                         SpeakerNameTr = string.Empty,
                         SpeakerNameEn = string.Empty,
@@ -678,15 +710,34 @@ namespace Amathus.Common.Overview
                     });
                 }
 
+                bool hasExplicitWeatherTag = podcastTurns.Any(t =>
+                    string.Equals(t.StoryId, PodcastScriptBuilder.WeatherStoryId, StringComparison.OrdinalIgnoreCase));
+                bool inferTrailingWeatherTurn = !columnistsOnly &&
+                                                weather?.Cities != null &&
+                                                weather.Cities.Count > 0 &&
+                                                !hasExplicitWeatherTag &&
+                                                podcastTurns.Count >= (topPodcastStories.Count * 2) + 5;
+
+                int storyCursor = 0;
                 for (int i = 0; i < podcastTurns.Count; i++)
                 {
+                    if (string.Equals(podcastTurns[i].StoryId, PodcastScriptBuilder.WeatherStoryId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    if (inferTrailingWeatherTurn && i == podcastTurns.Count - 3)
+                    {
+                        podcastTurns[i].StoryId = PodcastScriptBuilder.WeatherStoryId;
+                        continue;
+                    }
                     if (i < 2 || i >= podcastTurns.Count - 2)
                     {
                         podcastTurns[i].StoryId = null;
                     }
                     else
                     {
-                        int storyIdx = (i - 2) / 2;
+                        int storyIdx = storyCursor / 2;
+                        storyCursor++;
                         if (storyIdx >= 0 && storyIdx < topPodcastStories.Count)
                         {
                             podcastTurns[i].StoryId = topPodcastStories[storyIdx].Id;
@@ -706,7 +757,8 @@ namespace Amathus.Common.Overview
                 SummaryEl = NullIfEmpty(parsed.SummaryEl) ?? "Οι σημαντικότερες ειδήσεις από τουρκοκυπριακές, ελληνοκυπριακές και αγγλόφωνες εφημερίδες της Κύπρου.",
                 Edition = currentEdition,
                 Stories = stories,
-                PodcastTurns = podcastTurns
+                PodcastTurns = podcastTurns,
+                Weather = weather
             };
 
             PodcastScriptBuilder.EnsurePodcastPopulated(overview, currentEdition);
@@ -814,6 +866,9 @@ namespace Amathus.Common.Overview
             sb.AppendLine("  * In ENGLISH (textEn): Avoid overusing \"absolutely\", \"definitely\", \"indeed\", \"totally\", \"yeah, totally\", \"for sure\", \"across the island\", \"island-wide\", or \"Definitely a story we'll be watching closely\".");
             sb.AppendLine("  * In GREEK (textEl): Avoid overusing \"σίγουρα\", \"απολύτως\", \"πράγματι\", or \"βέβαια\".");
             sb.AppendLine("  Vary reactions, openings, and transitions on every turn so no two turns sound templated or start the same way.");
+            sb.AppendLine("- CYPRUS WEATHER SEGMENT (RIGHT BEFORE CLOSING): When a CYPRUS WEATHER SNAPSHOT is provided below, add 1 concise weather turn (1–2 sentences only, Speaker \"B\", with \"storyId\": \"weather\") immediately after the World news segment and right before the final 2 closing turns (making 21 turns total):");
+            sb.AppendLine("  * Briefly state the general island weather (today's outlook for morning/midday, or tonight/tomorrow for evening) and mention Nicosia plus 2 other cities: 1 from the north (Kyrenia or Famagusta) and 1 from the south (Limassol, Larnaca, or Paphos).");
+            sb.AppendLine("  * Use natural local city names in each language (e.g., Nicosia/Kyrenia/Famagusta in English; Lefkoşa/Girne/Gazimağusa in Turkish; Λευκωσία/Κερύνεια/Αμμόχωστος in Greek).");
             sb.AppendLine($"- The final 2 turns (\"A\" then \"B\") MUST warmly wrap up this edition (\"{editionEn}\") and invite listeners to join again for the next edition (the \"{nextEditionEn}\" edition in English, \"{nextEditionTr}\" bülteni in Turkish, and \"{nextEditionEl}\" έκδοση in Greek).");
             sb.AppendLine("- STRICT PODCAST RULES: Do NOT use any personal names for the two podcast hosts. Do NOT mention the number of stories/columns, the number of newspapers/news sources, or the number of articles analyzed.");
             return sb.ToString();
@@ -824,7 +879,11 @@ namespace Amathus.Common.Overview
             return "LANGUAGE BALANCE FOR COLUMNISTS (STRICT): Select roughly equal numbers of Turkish (tr), Greek (el), and English (en) columnists — aim for approximately 4 to 5 columns from each language when targeting 12 to 16 top columns, whenever candidates exist in those languages. Do not let any single language dominate the selected columns.";
         }
 
-        private static string BuildGeminiPrompt(List<CandidateArticle> candidates, int totalFeeds, bool columnistsOnly = false)
+        private static string BuildGeminiPrompt(
+            List<CandidateArticle> candidates,
+            int totalFeeds,
+            bool columnistsOnly = false,
+            WeatherSnapshot weather = null)
         {
             var edition = PodcastScriptBuilder.ResolveEdition(DateTime.UtcNow);
 
@@ -880,6 +939,7 @@ namespace Amathus.Common.Overview
   ""podcastTurns"": [
     {
       ""speaker"": ""A"",
+      ""storyId"": null,
       ""textEn"": ""..."",
       ""textTr"": ""..."",
       ""textEl"": ""...""
@@ -887,6 +947,23 @@ namespace Amathus.Common.Overview
   ]
 }");
             sb.AppendLine();
+            if (!columnistsOnly && weather?.Cities != null && weather.Cities.Count > 0)
+            {
+                sb.AppendLine("CYPRUS WEATHER SNAPSHOT (for the 1-turn, 1-2 sentence weather mention at the end of podcastTurns, with storyId: \"weather\"):");
+                foreach (var c in weather.Cities)
+                {
+                    var seaPart = c.SeaTempC.HasValue ? $", sea {c.SeaTempC.Value:0.#}°C" : string.Empty;
+                    var tomorrowPart = c.TomorrowMaxC.HasValue
+                        ? $", tomorrow {c.TomorrowMaxC.Value:0.#}°C/{c.TomorrowMinC ?? c.TodayMinC:0.#}°C ({c.TomorrowConditionEn ?? c.ConditionEn})"
+                        : string.Empty;
+                    sb.AppendLine($"- {c.NameEn} ({c.NameTr} / {c.NameEl}, {c.Region}): now {c.CurrentTempC:0.#}°C ({c.ConditionEn}), today {c.TodayMaxC:0.#}°C/{c.TodayMinC:0.#}°C, rain {c.TodayPrecipProb}%, UV {c.UvIndex:0.#}, wind {c.WindSpeedKmh:0.#} km/h{seaPart}{tomorrowPart}");
+                }
+                if (weather.Advisories != null && weather.Advisories.Count > 0)
+                {
+                    sb.AppendLine("Advisories: " + string.Join("; ", weather.Advisories.Select(a => a.TitleEn)));
+                }
+                sb.AppendLine();
+            }
             sb.AppendLine("ARTICLES:");
 
             var nowForPrompt = DateTime.UtcNow;

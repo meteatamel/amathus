@@ -2,10 +2,13 @@ import 'package:amathus/controllers/feeditems_controller.dart';
 import 'package:amathus/controllers/notifications_controller.dart';
 import 'package:amathus/controllers/overview_controller.dart';
 import 'package:amathus/controllers/translate_controller.dart';
+import 'package:amathus/controllers/weather_controller.dart';
 import 'package:amathus/models/feeditem.dart';
 import 'package:amathus/models/overview.dart';
+import 'package:amathus/models/weather.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
 import 'package:amathus/views/common/bottom_nav_bar.dart';
+import 'package:amathus/views/common/cyprus_weather_card.dart';
 import 'package:amathus/views/common/drawer.dart';
 import 'package:amathus/views/common/feed_image.dart';
 import 'package:amathus/views/common/feedback_prompt_card.dart';
@@ -175,6 +178,7 @@ class OverviewView extends StatefulWidget {
   final Future<NewsOverview?> Function({bool refresh})?
       loadServerColumnistsCallback;
   final Future<List<FeedItem>?> Function()? loadFallbackColumnistsCallback;
+  final Future<WeatherSnapshot?> Function({bool refresh})? loadWeatherCallback;
 
   const OverviewView({
     super.key,
@@ -183,6 +187,7 @@ class OverviewView extends StatefulWidget {
     this.loadCachedColumnistsCallback,
     this.loadServerColumnistsCallback,
     this.loadFallbackColumnistsCallback,
+    this.loadWeatherCallback,
   });
 
   @override
@@ -196,9 +201,12 @@ class _OverviewViewState extends State<OverviewView> {
   final FeedItemsController _feedItemsController = FeedItemsController();
   final BulkTranslateController _bulkTranslateController =
       BulkTranslateController();
+  final WeatherController _weatherController = WeatherController();
   final ValueNotifier<List<FeedItem>> _latestItemsNotifier =
       ValueNotifier<List<FeedItem>>(const []);
   NewsOverview? _overview;
+  WeatherSnapshot? _weather;
+  bool _isWeatherLoading = false;
   bool _isLoading = true;
   bool _isRefreshing = false;
   bool _isInitialRefreshSettled = false;
@@ -233,10 +241,62 @@ class _OverviewViewState extends State<OverviewView> {
     }
     _loadInitial();
     if (widget.loadServerCallback == null ||
+        widget.loadWeatherCallback != null) {
+      _loadWeather();
+    }
+    if (widget.loadServerCallback == null ||
         widget.loadCachedColumnistsCallback != null ||
         widget.loadServerColumnistsCallback != null ||
         widget.loadFallbackColumnistsCallback != null) {
       _loadInitialColumnists();
+    }
+  }
+
+  Future<void> _loadWeather({bool refresh = false}) async {
+    if (widget.loadWeatherCallback == null &&
+        _weatherController.memoryCached != null &&
+        !refresh) {
+      if (mounted) {
+        setState(() {
+          _weather = _weatherController.memoryCached;
+          _isWeatherLoading = false;
+        });
+      }
+    } else if (mounted && _weather == null) {
+      setState(() {
+        _isWeatherLoading = true;
+      });
+    }
+
+    if (widget.loadWeatherCallback == null && _weather == null) {
+      try {
+        final stored = await _weatherController.readStored();
+        if (stored != null && stored.cities.isNotEmpty && mounted) {
+          setState(() {
+            _weather = stored;
+            _isWeatherLoading = false;
+          });
+        }
+      } catch (_) {}
+    }
+
+    try {
+      final loader = widget.loadWeatherCallback ?? _weatherController.read;
+      final fresh = await loader(refresh: refresh);
+      if (mounted) {
+        setState(() {
+          if (fresh != null && fresh.cities.isNotEmpty) {
+            _weather = fresh;
+          }
+          _isWeatherLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isWeatherLoading = false;
+        });
+      }
     }
   }
 
@@ -1135,9 +1195,14 @@ class _OverviewViewState extends State<OverviewView> {
           newsPerColumn: 4,
         );
 
+        final effectiveWeather = _weather ?? overview.weather;
+        final showWeatherCard =
+            (effectiveWeather != null && effectiveWeather.cities.isNotEmpty) ||
+                _isWeatherLoading;
+        final headerCount = showWeatherCard ? 3 : 2;
         final showFeedbackCard =
             !Constants.feedbackPromptDismissedNotifier.value;
-        final feedbackListIndex = 2 +
+        final feedbackListIndex = headerCount +
             (timelineEntries.length >= 10 ? 10 : timelineEntries.length);
 
         return NotificationListener<ScrollNotification>(
@@ -1161,6 +1226,9 @@ class _OverviewViewState extends State<OverviewView> {
               await Future.wait([
                 _refreshFromServer(forceRefresh: false),
                 _refreshColumnistsFromServer(forceRefresh: false),
+                if (widget.loadServerCallback == null ||
+                    widget.loadWeatherCallback != null)
+                  _loadWeather(refresh: true),
               ]);
             },
             child: Align(
@@ -1170,7 +1238,7 @@ class _OverviewViewState extends State<OverviewView> {
                 child: ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                   itemCount: timelineEntries.length +
-                      2 +
+                      headerCount +
                       (showFeedbackCard ? 1 : 0) +
                       (_isLoadingMoreStories ? 1 : 0),
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
@@ -1186,6 +1254,14 @@ class _OverviewViewState extends State<OverviewView> {
                         overview: overview,
                         defaultLanguage: bannerLang,
                         isLoadingLatest: !_isInitialRefreshSettled,
+                        weather: effectiveWeather,
+                      );
+                    }
+                    if (showWeatherCard && index == 2) {
+                      return CyprusWeatherCard(
+                        weather: effectiveWeather,
+                        isLoading: _isWeatherLoading,
+                        onRefresh: () => _loadWeather(refresh: true),
                       );
                     }
                     if (showFeedbackCard && index == feedbackListIndex) {
@@ -1193,8 +1269,8 @@ class _OverviewViewState extends State<OverviewView> {
                     }
                     final entryIdx =
                         (showFeedbackCard && index > feedbackListIndex)
-                            ? index - 3
-                            : index - 2;
+                            ? index - (headerCount + 1)
+                            : index - headerCount;
                     if (entryIdx >= timelineEntries.length) {
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: 16),
