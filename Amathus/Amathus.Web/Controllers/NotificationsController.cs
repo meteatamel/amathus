@@ -26,6 +26,8 @@ namespace Amathus.Web.Controllers
         public string Token { get; set; }
         public string Language { get; set; }
         public List<string> Editions { get; set; } = new();
+        public string TimeZone { get; set; }
+        public int? UtcOffsetMinutes { get; set; }
     }
 
     public class NotificationUnsubscribeRequest
@@ -66,21 +68,38 @@ namespace Amathus.Web.Controllers
 
             try
             {
-                var (subscribed, unsubscribed) = await _notificationService.UpdatePreferencesAsync(
+                var subscription = await _notificationService.UpdatePreferencesAsync(
                     request.Token.Trim(),
                     request.Language,
-                    request.Editions);
+                    request.Editions,
+                    request.TimeZone,
+                    request.UtcOffsetMinutes);
+
+                if (subscription == null)
+                {
+                    _logger.LogInformation("Removed notification subscription (no editions enabled).");
+                    return Ok(new
+                    {
+                        Status = "ok",
+                        Subscribed = false
+                    });
+                }
 
                 _logger.LogInformation(
-                    "Updated notification preferences: subscribed=[{Subscribed}], unsubscribedCount={UnsubscribedCount}",
-                    string.Join(", ", subscribed),
-                    unsubscribed.Count);
+                    "Updated notification preferences: lang={Language}, editions=[{Editions}], tz={TimeZone}, offset={UtcOffsetMinutes}",
+                    subscription.Language,
+                    string.Join(", ", subscription.Editions),
+                    subscription.TimeZone ?? "(none)",
+                    subscription.UtcOffsetMinutes);
 
                 return Ok(new
                 {
                     Status = "ok",
-                    SubscribedTopics = subscribed,
-                    UnsubscribedCount = unsubscribed.Count
+                    Subscribed = true,
+                    Language = subscription.Language,
+                    Editions = subscription.Editions,
+                    TimeZone = subscription.TimeZone,
+                    UtcOffsetMinutes = subscription.UtcOffsetMinutes
                 });
             }
             catch (Exception ex)
@@ -105,7 +124,7 @@ namespace Amathus.Web.Controllers
 
             try
             {
-                var (_, unsubscribed) = await _notificationService.UpdatePreferencesAsync(
+                await _notificationService.UpdatePreferencesAsync(
                     request.Token.Trim(),
                     "en",
                     Array.Empty<string>());
@@ -113,7 +132,7 @@ namespace Amathus.Web.Controllers
                 return Ok(new
                 {
                     Status = "ok",
-                    UnsubscribedCount = unsubscribed.Count
+                    Subscribed = false
                 });
             }
             catch (Exception ex)

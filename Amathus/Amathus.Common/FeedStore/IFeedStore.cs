@@ -14,6 +14,7 @@
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Amathus.Common.Feeds;
+using Amathus.Common.Notifications;
 using Amathus.Common.Overview;
 
 namespace Amathus.Common.FeedStore
@@ -33,5 +34,11 @@ namespace Amathus.Common.FeedStore
         Task<CachedTranslation> ReadTranslationAsync(string cacheKey);
 
         Task SaveTranslationAsync(CachedTranslation translation);
+
+        Task SaveNotificationSubscriptionAsync(NotificationSubscription subscription);
+
+        Task DeleteNotificationSubscriptionAsync(string token);
+
+        Task<List<NotificationSubscription>> ReadAllNotificationSubscriptionsAsync();
     }
 }

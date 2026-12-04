@@ -157,6 +157,10 @@
       root.dataset.pwaStandalone = detectIsStandalone() ? 'true' : 'false';
       root.dataset.pwaHasPrompt = window._deferredPwaPrompt ? 'true' : 'false';
       root.dataset.pwaPlatform = detectPlatformHint();
+      try {
+        const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (tz) root.dataset.userTimezone = tz;
+      } catch (_) {}
     }
 
     syncPwaDataset();

@@ -326,15 +326,23 @@ class NotificationsController {
     }
 
     try {
+      final userTimeZone = PwaInstallBridge.getUserTimeZone();
+      final utcOffsetMinutes = DateTime.now().timeZoneOffset.inMinutes;
+      final payload = <String, dynamic>{
+        'Token': token,
+        'Language': Constants.currentLanguage,
+        'Editions': editionsNotifier.value.toList(),
+        'UtcOffsetMinutes': utcOffsetMinutes,
+      };
+      if (userTimeZone != null && userTimeZone.isNotEmpty) {
+        payload['TimeZone'] = userTimeZone;
+      }
+
       final response = await http
           .post(
             Uri.parse(Constants.URL_NOTIFICATIONS_PREFERENCES),
             headers: const {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'Token': token,
-              'Language': Constants.currentLanguage,
-              'Editions': editionsNotifier.value.toList(),
-            }),
+            body: jsonEncode(payload),
           )
           .timeout(const Duration(seconds: 15));
 

@@ -1111,9 +1111,9 @@ String get NOTIFICATIONS_TITLE => _trElEn(
       "5-Min News Review Notifications",
     );
 String get NOTIFICATIONS_SUBTITLE => _trElEn(
-      "Yeni sabah, öğle veya akşam 5 dakikalık Kıbrıs haber özeti hazır olduğunda bildirim alın.",
-      "Λάβετε ειδοποίηση όταν είναι έτοιμη η νέα πρωινή, μεσημεριανή ή βραδινή 5λεπτη σύνοψη ειδήσεων.",
-      "Get notified when a new morning, lunch, or evening 5-minute Cyprus news review is ready.",
+      "Yerel saatinize göre sabah, öğle veya akşam 5 dakikalık Kıbrıs haber özeti için bildirim alın.",
+      "Λάβετε ειδοποίηση στην τοπική σας ώρα για την πρωινή, μεσημεριανή ή βραδινή 5λεπτη σύνοψη ειδήσεων.",
+      "Get notified in your local time for the morning, lunch, or evening 5-minute Cyprus news review.",
     );
 String get NOTIFICATIONS_MORNING => _trElEn(
       "Sabah (08:00)",

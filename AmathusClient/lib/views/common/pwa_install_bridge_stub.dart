@@ -9,5 +9,7 @@ class PwaInstallBridge {
 
   static String getPlatformHint() => 'native';
 
+  static String? getUserTimeZone() => null;
+
   static Future<String> triggerInstallPrompt() async => 'unavailable';
 }

@@ -15,6 +15,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Amathus.Common.Feeds;
+using Amathus.Common.Notifications;
 using Amathus.Common.Overview;
 using Google.Apis.Auth.OAuth2;
 using Google.Cloud.Firestore;
@@ -27,6 +28,7 @@ namespace Amathus.Common.FeedStore
         private readonly CollectionReference _feeds;
         private readonly CollectionReference _overviews;
         private readonly CollectionReference _translations;
+        private readonly CollectionReference _notificationSubscriptions;
 
         public FirestoreFeedStore(string projectId)
         {
@@ -45,6 +47,7 @@ namespace Amathus.Common.FeedStore
             _feeds = _firestore.Collection("feeds");
             _overviews = _firestore.Collection("overviews");
             _translations = _firestore.Collection("translations");
+            _notificationSubscriptions = _firestore.Collection("notification_subscriptions");
         }
 
         public async Task InsertAsync(Feed feed)
@@ -148,6 +151,44 @@ namespace Amathus.Common.FeedStore
             }
 
             await _translations.Document(translation.Id).SetAsync(translation, SetOptions.Overwrite);
+        }
+
+        public async Task SaveNotificationSubscriptionAsync(NotificationSubscription subscription)
+        {
+            if (subscription == null || string.IsNullOrWhiteSpace(subscription.Token))
+            {
+                return;
+            }
+
+            subscription.UpdatedAtUtc = DateTime.UtcNow;
+            var docId = NotificationSubscription.ComputeDocumentId(subscription.Token);
+            await _notificationSubscriptions.Document(docId).SetAsync(subscription, SetOptions.Overwrite);
+        }
+
+        public async Task DeleteNotificationSubscriptionAsync(string token)
+        {
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                return;
+            }
+
+            var docId = NotificationSubscription.ComputeDocumentId(token);
+            await _notificationSubscriptions.Document(docId).DeleteAsync();
+        }
+
+        public async Task<List<NotificationSubscription>> ReadAllNotificationSubscriptionsAsync()
+        {
+            var results = new List<NotificationSubscription>();
+            var snapshot = await _notificationSubscriptions.GetSnapshotAsync();
+            foreach (var doc in snapshot.Documents)
+            {
+                var sub = doc.ConvertTo<NotificationSubscription>();
+                if (sub != null && !string.IsNullOrWhiteSpace(sub.Token))
+                {
+                    results.Add(sub);
+                }
+            }
+            return results;
         }
     }
 }

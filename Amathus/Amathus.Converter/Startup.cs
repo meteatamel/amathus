@@ -68,9 +68,10 @@ namespace Amathus.Converter
             services.AddSingleton<FcmNotificationService>(container =>
             {
                 var logger = container.GetRequiredService<ILogger<FcmNotificationService>>();
+                var feedStore = container.GetRequiredService<IFeedStore>();
                 var projectId = Configuration["Amathus:ProjectId"] ?? "events-atamel";
                 var clientUrl = Configuration["Amathus:ClientUrl"];
-                return new FcmNotificationService(projectId, logger, clientUrl);
+                return new FcmNotificationService(projectId, logger, clientUrl, feedStore);
             });
 
             _backend = Enum.Parse<FeedStoreBackend>(Configuration["Amathus:FeedStore"], ignoreCase: true);

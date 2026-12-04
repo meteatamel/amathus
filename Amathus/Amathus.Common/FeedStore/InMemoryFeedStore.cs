@@ -13,7 +13,9 @@
 // limitations under the License.
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using System.Linq;
 using Amathus.Common.Feeds;
+using Amathus.Common.Notifications;
 using Amathus.Common.Overview;
 
 namespace Amathus.Common.FeedStore
@@ -23,6 +25,7 @@ namespace Amathus.Common.FeedStore
         private readonly Dictionary<string, Feed> _feeds;
         private readonly Dictionary<string, NewsOverview> _overviews = new();
         private readonly System.Collections.Concurrent.ConcurrentDictionary<string, CachedTranslation> _translations = new();
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, NotificationSubscription> _notificationSubscriptions = new();
     
         public InMemoryFeedStore()
         {
@@ -91,6 +94,31 @@ namespace Amathus.Common.FeedStore
                 _translations[translation.Id] = translation;
             }
             return Task.CompletedTask;
+        }
+
+        public Task SaveNotificationSubscriptionAsync(NotificationSubscription subscription)
+        {
+            if (subscription != null && !string.IsNullOrWhiteSpace(subscription.Token))
+            {
+                var docId = NotificationSubscription.ComputeDocumentId(subscription.Token);
+                _notificationSubscriptions[docId] = subscription;
+            }
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteNotificationSubscriptionAsync(string token)
+        {
+            if (!string.IsNullOrWhiteSpace(token))
+            {
+                var docId = NotificationSubscription.ComputeDocumentId(token);
+                _notificationSubscriptions.TryRemove(docId, out _);
+            }
+            return Task.CompletedTask;
+        }
+
+        public Task<List<NotificationSubscription>> ReadAllNotificationSubscriptionsAsync()
+        {
+            return Task.FromResult(_notificationSubscriptions.Values.ToList());
         }
     }
 }

@@ -106,7 +106,7 @@ namespace Amathus.Converter.Controllers
 
         [HttpGet("refresh-overview")]
         [HttpPost("refresh-overview")]
-        public async Task<IActionResult> RefreshOverview([FromQuery] bool force = false, [FromQuery] bool notify = true)
+        public async Task<IActionResult> RefreshOverview([FromQuery] bool force = false, [FromQuery] bool notify = false)
         {
             if (_overviewAnalyzer == null)
             {
@@ -173,6 +173,44 @@ namespace Amathus.Converter.Controllers
             finally
             {
                 OverviewRefreshLock.Release();
+            }
+        }
+
+        [HttpGet("send-notifications")]
+        [HttpPost("send-notifications")]
+        public async Task<IActionResult> SendNotifications()
+        {
+            if (_notificationService == null)
+            {
+                return StatusCode(500, "Notification service is not configured.");
+            }
+
+            try
+            {
+                var overview = await _store.ReadOverviewAsync("latest");
+                if (overview == null || overview.Stories == null || overview.Stories.Count == 0)
+                {
+                    _logger?.LogInformation("Skipping scheduled notifications; no overview available yet.");
+                    return Ok(new { status = "no_overview" });
+                }
+
+                var result = await _notificationService.SendScheduledBriefingsAsync(overview);
+                return Ok(new
+                {
+                    status = "dispatched",
+                    utcNow = result.UtcNow,
+                    totalSubscribers = result.TotalSubscribers,
+                    matchedSubscribers = result.MatchedSubscribers,
+                    sentCount = result.SentCount,
+                    failedCount = result.FailedCount,
+                    prunedCount = result.PrunedCount,
+                    sentByEditionLanguage = result.SentByEditionLanguage
+                });
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, $"Could not dispatch scheduled notifications: {ex.Message}");
+                return StatusCode(500, "Scheduled notification dispatch failed.");
             }
         }
 

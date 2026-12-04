@@ -42,6 +42,18 @@ class PwaInstallBridge {
     }
   }
 
+  static String? getUserTimeZone() {
+    try {
+      final tz = html.document.documentElement?.dataset['userTimezone'];
+      if (tz != null && tz.trim().isNotEmpty) {
+        return tz.trim();
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<String> triggerInstallPrompt() async {
     try {
       final completer = Completer<String>();
