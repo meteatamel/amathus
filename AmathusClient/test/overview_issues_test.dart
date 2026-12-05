@@ -99,10 +99,27 @@ void main() {
     );
     await tester.pump();
 
-    // Cached overview is visible, but podcast card is still loading latest
+    // Cached overview is visible; podcast card only shows loading inside the play button
     expect(find.byType(TopStoriesPodcastCard), findsOneWidget);
-    expect(find.text('Loading latest podcast...'), findsOneWidget);
+    expect(find.text('Loading latest podcast...'), findsNothing);
     expect(find.byIcon(Icons.play_arrow_rounded), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(TopStoriesPodcastCard),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.descendant(
+          of: find.byType(TopStoriesPodcastCard),
+          matching: find.byType(FilledButton),
+        ),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsOneWidget,
+    );
 
     final playButtonBefore = tester.widget<FilledButton>(
       find.descendant(
@@ -124,8 +141,15 @@ void main() {
     serverCompleter.complete(null);
     await tester.pump();
 
-    // Playback is now enabled
+    // Playback is now enabled and spinner is gone
     expect(find.text('Loading latest podcast...'), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byType(TopStoriesPodcastCard),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsNothing,
+    );
     expect(find.byIcon(Icons.play_arrow_rounded), findsOneWidget);
 
     final playButtonAfter = tester.widget<FilledButton>(

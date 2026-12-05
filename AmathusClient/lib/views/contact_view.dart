@@ -104,8 +104,8 @@ class _ContactFormState extends State<ContactForm> {
                               .withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Icon(
-                          Icons.handshake_outlined,
+                        child: const FaIcon(
+                          FontAwesomeIcons.dove,
                           size: 19,
                           color: Color(0xFFFBBF24),
                         ),
@@ -162,6 +162,22 @@ class _ContactFormState extends State<ContactForm> {
                     const Divider(height: 1),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
+                      leading: const Icon(
+                        Icons.person_outline_rounded,
+                        color: Color(0xFF0F172A),
+                        size: 21,
+                      ),
+                      title: const Text(
+                        Constants.AUTHOR_NAME,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
                       leading: const FaIcon(
                         FontAwesomeIcons.xTwitter,
                         color: Color(0xFF0F172A),
@@ -175,15 +191,28 @@ class _ContactFormState extends State<ContactForm> {
                     ),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
+                      leading: const FaIcon(
+                        FontAwesomeIcons.linkedin,
+                        color: Color(0xFF0F172A),
+                        size: 20,
+                      ),
+                      title: Linkify(
+                        onOpen: (link) => _launchURL(link.url, context),
+                        text: Constants.URL_LINKEDIN,
+                        style: const TextStyle(fontSize: 14.5),
+                      ),
+                    ),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
                       leading: const Icon(
-                        Icons.mail_outline_rounded,
+                        Icons.language_rounded,
                         color: Color(0xFF0F172A),
                         size: 21,
                       ),
                       title: Linkify(
                         onOpen: (link) => _launchURL(link.url, context),
-                        text: Constants.APP_EMAIL,
-                        style: const TextStyle(fontSize: 15),
+                        text: Constants.URL_BLOG,
+                        style: const TextStyle(fontSize: 14.5),
                       ),
                     ),
                   ],

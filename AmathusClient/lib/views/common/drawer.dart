@@ -3,6 +3,7 @@ import 'package:amathus/views/common/pwa_install.dart';
 import 'package:amathus/views/contact_view.dart';
 import 'package:amathus/views/notifications_view.dart';
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
 import 'package:amathus/views/overview_view.dart';
 import 'package:amathus/views/settings_view.dart';
@@ -216,8 +217,8 @@ class AppDrawer extends StatelessWidget {
                           color: const Color(0xFF0F2942).withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: const Icon(
-                          Icons.handshake_outlined,
+                        child: const FaIcon(
+                          FontAwesomeIcons.dove,
                           size: 16,
                           color: Color(0xFF0F2942),
                         ),

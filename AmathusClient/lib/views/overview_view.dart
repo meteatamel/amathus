@@ -1254,7 +1254,6 @@ class _OverviewViewState extends State<OverviewView> {
                         overview: overview,
                         defaultLanguage: bannerLang,
                         isLoadingLatest: !_isInitialRefreshSettled,
-                        weather: effectiveWeather,
                       );
                     }
                     if (showWeatherCard && index == 2) {

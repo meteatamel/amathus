@@ -198,7 +198,7 @@ void main() {
     );
     expect(
       find.text(
-        'Top stories across Turkish, Greek, and English newspapers in Cyprus, summarized by AI.',
+        'Top stories across Greek, Turkish, and English in all over Cyprus.',
       ),
       findsOneWidget,
     );

@@ -19,7 +19,10 @@ const String URL_NOTIFICATIONS_PREFERENCES =
     "$URL_MAIN/notifications/preferences";
 const String URL_NOTIFICATIONS_UNSUBSCRIBE =
     "$URL_MAIN/notifications/unsubscribe";
+const String AUTHOR_NAME = "Mete Atamel";
 const String URL_TWITTER = "https://twitter.com/meteatamel";
+const String URL_LINKEDIN = "https://www.linkedin.com/in/meteatamel";
+const String URL_BLOG = "https://atamel.dev";
 
 // files / storage keys
 const String FEEDS_FILE = "feeds_v3.json";
@@ -747,7 +750,7 @@ String get SOURCE_LANGUAGE_TITLE => _trElEn(
 String get SOURCE_LANGUAGE_SUBTITLE => _trElEn(
       "Görüntülemek istediğiniz haber kaynaklarının dilini seçin",
       "Επιλέξτε τη γλώσσα των πηγών ειδήσεων που θέλετε να βλέπετε",
-      "Filter news sources by Turkish, Greek, or English",
+      "Filter news sources by Greek, Turkish, or English",
     );
 
 // drawer & navigation
@@ -961,26 +964,26 @@ String sourcesCountLabel(int count) => _trElEn(
 String get RECENT_NEWS =>
     _trElEn("Tüm Haberler", "Όλες οι Ειδήσεις", "All News");
 String get TOP_STORIES_BANNER => _trElEn(
-      "Kıbrıs genelindeki Türkçe, Yunanca ve İngilizce gazetelerden yapay zeka ile özetlenen öne çıkan haberler.",
-      "Οι κυριότερες ειδήσεις από τουρκοκυπριακές, ελληνοκυπριακές και αγγλόφωνες εφημερίδες της Κύπρου, συνοψισμένες με τεχνητή νοημοσύνη.",
-      "Top stories across Turkish, Greek, and English newspapers in Cyprus, summarized by AI.",
+      "Kıbrıs genelinde Yunanca, Türkçe ve İngilizce öne çıkan haberler.",
+      "Κυριότερες ειδήσεις στα Ελληνικά, Τουρκικά και Αγγλικά σε όλη την Κύπρο.",
+      "Top stories across Greek, Turkish, and English in all over Cyprus.",
     );
 String get RECENT_NEWS_BANNER => _trElEn(
-      "Kıbrıs genelindeki Türkçe, Yunanca ve İngilizce gazetelerden tüm güncel haberler.",
-      "Όλες οι ειδήσεις από τουρκοκυπριακές, ελληνοκυπριακές και αγγλόφωνες εφημερίδες της Κύπρου.",
-      "All news across Turkish, Greek, and English newspapers in Cyprus.",
+      "Kıbrıs genelindeki Yunanca, Türkçe ve İngilizce gazetelerden tüm güncel haberler.",
+      "Όλες οι ειδήσεις από ελληνοκυπριακές, τουρκοκυπριακές και αγγλόφωνες εφημερίδες της Κύπρου.",
+      "All news across Greek, Turkish, and English newspapers in Cyprus.",
     );
 String get COLUMNISTS =>
     _trElEn("Köşe Yazarları", "Αρθρογράφοι", "Columnists");
 String get TOP_COLUMNS_BANNER => _trElEn(
-      "Kıbrıs genelindeki Türkçe, Yunanca ve İngilizce gazetelerden öne çıkan köşe yazıları ve görüşler.",
-      "Τα κυριότερα άρθρα γνώμης και αρθρογραφία από εφημερίδες όλης της Κύπρου.",
-      "Top opinion pieces and columns across Turkish, Greek, and English newspapers in Cyprus.",
+      "Kıbrıs genelindeki Yunanca, Türkçe ve İngilizce gazetelerden öne çıkan köşe yazıları ve görüşler.",
+      "Τα κυριότερα άρθρα γνώμης και αρθρογραφία από ελληνοκυπριακές, τουρκοκυπριακές και αγγλόφωνες εφημερίδες της Κύπρου.",
+      "Top opinion pieces and columns across Greek, Turkish, and English newspapers in Cyprus.",
     );
 String get COLUMNISTS_BANNER => _trElEn(
-      "Kıbrıs genelindeki Türkçe, Yunanca ve İngilizce gazetelerden tüm köşe yazıları ve görüşler.",
-      "Όλα τα άρθρα γνώμης και αρθρογραφία από εφημερίδες όλης της Κύπρου.",
-      "All opinion pieces and columns across Turkish, Greek, and English newspapers in Cyprus.",
+      "Kıbrıs genelindeki Yunanca, Türkçe ve İngilizce gazetelerden tüm köşe yazıları ve görüşler.",
+      "Όλα τα άρθρα γνώμης και αρθρογραφία από ελληνοκυπριακές, τουρκοκυπριακές και αγγλόφωνες εφημερίδες της Κύπρου.",
+      "All opinion pieces and columns across Greek, Turkish, and English newspapers in Cyprus.",
     );
 String get ALL_COLUMNISTS => _trElEn(
       "Tüm Yazarlar",
@@ -1005,9 +1008,9 @@ String get ABOUT_TITLE => _trElEn(
       "Why I Built This App",
     );
 String get ABOUT_BODY => _trElEn(
-      "İnsanları her iki toplumun gazetelerini okumaya teşvik ederek Kıbrıs genelinde daha iyi bir anlayış, birlik ve uyuma katkıda bulunmak amacıyla geliştirilmiştir.",
-      "Δημιουργήθηκε για να συμβάλει στην καλύτερη αλληλοκατανόηση, την ενότητα και την αρμονία σε όλη την Κύπρο, ενθαρρύνοντας τους ανθρώπους να διαβάζουν εφημερίδες και από τις δύο κοινότητες.",
-      "Built to contribute to better understanding, unity, and harmony across Cyprus by encouraging people to read newspapers across the divide.",
+      "Mete Atamel tarafından, insanları her iki toplumun gazetelerini okumaya teşvik ederek Kıbrıs genelinde daha iyi bir anlayış, birlik ve uyuma katkıda bulunmak amacıyla geliştirilmiştir.",
+      "Δημιουργήθηκε από τον Mete Atamel για να συμβάλει στην καλύτερη αλληλοκατανόηση, την ενότητα και την αρμονία σε όλη την Κύπρο, ενθαρρύνοντας τους ανθρώπους να διαβάζουν εφημερίδες και από τις δύο κοινότητες.",
+      "Built by Mete Atamel to contribute to better understanding, unity, and harmony across Cyprus by encouraging people to read newspapers across the divide.",
     );
 String get INSTALL_APP_TITLE => _trElEn(
       "Uygulamayı Yükle",
@@ -1069,9 +1072,9 @@ String get OFFLINE_BANNER_TEXT => _trElEn(
 String get LANGUAGE_TITLE =>
     _trElEn("Uygulama Dili", "Γλώσσα Εφαρμογής", "App Language");
 String get LANGUAGE_SUBTITLE => _trElEn(
-      "Uygulama arayüz dilini Türkçe, Yunanca veya İngilizce olarak değiştirin",
-      "Αλλάξτε τη γλώσσα της εφαρμογής σε Τουρκικά, Ελληνικά ή Αγγλικά",
-      "Switch the app interface between Turkish, Greek, and English",
+      "Uygulama arayüz dilini Yunanca, Türkçe veya İngilizce olarak değiştirin",
+      "Αλλάξτε τη γλώσσα της εφαρμογής σε Ελληνικά, Τουρκικά ή Αγγλικά",
+      "Switch the app interface between Greek, Turkish, and English",
     );
 String get REORDER_NEWS => _trElEn(
       "Gazeteleri Sırala ve Gizle",

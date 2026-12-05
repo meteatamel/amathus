@@ -2,9 +2,7 @@ import 'dart:math' as math;
 
 import 'package:amathus/controllers/translate_controller.dart';
 import 'package:amathus/models/overview.dart';
-import 'package:amathus/models/weather.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
-import 'package:amathus/views/common/cyprus_weather_card.dart';
 import 'package:amathus/views/common/podcast_audio_player.dart';
 import 'package:flutter/material.dart';
 import 'package:timeago/timeago.dart' as timeago;
@@ -618,15 +616,6 @@ class PodcastPlaybackController extends ChangeNotifier {
     _stopAndReset();
     _prefetchInitialTurns();
   }
-
-  bool get isPlayingWeatherSegment {
-    if (!_isPlaying) return false;
-    final list = turns;
-    if (_currentTurnIndex < 0 || _currentTurnIndex >= list.length) {
-      return false;
-    }
-    return list[_currentTurnIndex].storyId?.toLowerCase() == 'weather';
-  }
 }
 
 class TopStoriesPodcastCard extends StatefulWidget {
@@ -634,7 +623,6 @@ class TopStoriesPodcastCard extends StatefulWidget {
   final String defaultLanguage;
   final bool isColumnists;
   final bool isLoadingLatest;
-  final WeatherSnapshot? weather;
 
   const TopStoriesPodcastCard({
     super.key,
@@ -642,7 +630,6 @@ class TopStoriesPodcastCard extends StatefulWidget {
     required this.defaultLanguage,
     this.isColumnists = false,
     this.isLoadingLatest = false,
-    this.weather,
   });
 
   @override
@@ -715,9 +702,8 @@ class _TopStoriesPodcastCardState extends State<TopStoriesPodcastCard>
           widget.overview.generatedAt,
           locale: lang,
         );
-        final updatedLabel = isLoadingLatest
-            ? Constants.podcastLoadingLatestLabelFor(lang)
-            : Constants.podcastLastUpdatedLabelFor(updatedAgo, lang);
+        final updatedLabel =
+            Constants.podcastLastUpdatedLabelFor(updatedAgo, lang);
 
         return Container(
           decoration: BoxDecoration(
@@ -793,23 +779,11 @@ class _TopStoriesPodcastCardState extends State<TopStoriesPodcastCard>
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (isLoadingLatest)
-                                const SizedBox(
-                                  width: 11,
-                                  height: 11,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 1.8,
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                      Color(0xFF64748B),
-                                    ),
-                                  ),
-                                )
-                              else
-                                const Icon(
-                                  Icons.schedule_rounded,
-                                  size: 12.5,
-                                  color: Color(0xFF64748B),
-                                ),
+                              const Icon(
+                                Icons.schedule_rounded,
+                                size: 12.5,
+                                color: Color(0xFF64748B),
+                              ),
                               const SizedBox(width: 4),
                               Flexible(
                                 child: Text(
@@ -828,61 +802,6 @@ class _TopStoriesPodcastCardState extends State<TopStoriesPodcastCard>
                     ),
                   ],
                 ),
-                if (_controller.isPlayingWeatherSegment) ...[
-                  const SizedBox(height: 8),
-                  Builder(
-                    builder: (context) {
-                      final activeWeather =
-                          widget.weather ?? widget.overview.weather;
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: activeWeather != null &&
-                                activeWeather.cities.isNotEmpty
-                            ? () =>
-                                showCyprusWeatherSheet(context, activeWeather)
-                            : null,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF0F2942),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.wb_sunny_rounded,
-                                size: 14,
-                                color: Color(0xFFFBBF24),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                Constants.CYPRUS_WEATHER,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              if (activeWeather != null &&
-                                  activeWeather.cities.isNotEmpty) ...[
-                                const SizedBox(width: 4),
-                                const Icon(
-                                  Icons.chevron_right_rounded,
-                                  size: 15,
-                                  color: Color(0xFFFBBF24),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
                 const SizedBox(height: 12),
                 Row(
                   children: [
