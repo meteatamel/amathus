@@ -20,6 +20,7 @@ import 'package:amathus/views/common/share_iconbutton.dart';
 import 'package:amathus/views/common/source_language_filter_bar.dart';
 import 'package:amathus/views/common/top_stories_podcast_card.dart';
 import 'package:amathus/views/common/translate_iconbutton.dart';
+import 'package:amathus/views/common/wrapped_image_story_body.dart';
 import 'package:amathus/views/feeditem_view.dart';
 import 'package:amathus/views/notifications_view.dart';
 import 'package:amathus/views/overview_story_view.dart';
@@ -1442,43 +1443,28 @@ class OverviewStoryCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: const TextStyle(
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
-                            height: 1.35,
-                          ),
-                        ),
-                        if (narrative.isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            narrative,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.blueGrey.shade700,
-                              height: 1.45,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (resolvedImage.isNotEmpty) ...[
-                    const SizedBox(width: 14),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: SizedBox(
-                        width: 124,
-                        height: 92,
+              WrappedImageStoryBody(
+                title: title,
+                titleStyle: const TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF0F172A),
+                  height: 1.35,
+                ),
+                body: narrative,
+                bodyStyle: TextStyle(
+                  fontSize: 14,
+                  color: Colors.blueGrey.shade700,
+                  height: 1.45,
+                ),
+                imageWidth: 124,
+                imageHeight: 86,
+                imageSpacing: 14,
+                imageBottomSpacing: 6,
+                titleBodySpacing: 6,
+                image: resolvedImage.isNotEmpty
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
                         child: kIsWeb
                             ? Image.network(
                                 resolvedImage,
@@ -1492,10 +1478,8 @@ class OverviewStoryCard extends StatelessWidget {
                                 errorWidget: (context, url, error) =>
                                     const SizedBox.shrink(),
                               ),
-                      ),
-                    ),
-                  ],
-                ],
+                      )
+                    : null,
               ),
               const SizedBox(height: 10),
               Row(
@@ -1791,45 +1775,30 @@ class InterleavedColumnCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: const TextStyle(
-                            fontSize: 16.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
-                            height: 1.35,
-                          ),
-                        ),
-                        if (narrative.isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            narrative,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 14,
-                              color: Colors.blueGrey.shade700,
-                              height: 1.45,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (resolvedImage.isNotEmpty) ...[
-                    const SizedBox(width: 14),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: SizedBox(
-                        width: 124,
-                        height: 92,
+              WrappedImageStoryBody(
+                title: title,
+                titleStyle: const TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF0F172A),
+                  height: 1.35,
+                ),
+                body: narrative,
+                bodyMaxLines: 3,
+                bodyOverflow: TextOverflow.ellipsis,
+                bodyStyle: TextStyle(
+                  fontSize: 14,
+                  color: Colors.blueGrey.shade700,
+                  height: 1.45,
+                ),
+                imageWidth: 124,
+                imageHeight: 86,
+                imageSpacing: 14,
+                imageBottomSpacing: 6,
+                titleBodySpacing: 6,
+                image: resolvedImage.isNotEmpty
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
                         child: kIsWeb
                             ? Image.network(
                                 resolvedImage,
@@ -1843,10 +1812,8 @@ class InterleavedColumnCard extends StatelessWidget {
                                 errorWidget: (context, url, error) =>
                                     const SizedBox.shrink(),
                               ),
-                      ),
-                    ),
-                  ],
-                ],
+                      )
+                    : null,
               ),
               const SizedBox(height: 10),
               Row(
