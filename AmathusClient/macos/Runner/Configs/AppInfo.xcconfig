@@ -8,7 +8,7 @@
 PRODUCT_NAME = amathus
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.ledradev.amathus
+PRODUCT_BUNDLE_IDENTIFIER = dev.atamel.cyprusbicommunalnews
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.ledradev. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 dev.atamel. All rights reserved.
