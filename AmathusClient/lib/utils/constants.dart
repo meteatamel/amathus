@@ -3,7 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 // urls
 const String PROD_URL_MAIN =
-    "https://amathus-web-1086570528700.europe-west1.run.app/api/v1";
+    "https://amathus-web-652159231495.europe-west1.run.app/api/v1";
 const String LOCAL_URL_MAIN = "http://localhost:5002/api/v1";
 const String URL_MAIN = String.fromEnvironment(
   'API_URL',

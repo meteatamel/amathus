@@ -10,7 +10,7 @@ set -v
 
 gcloud run deploy "${SERVICE_NAME}" \
   --project="${PROJECT_ID}" \
-  --image="gcr.io/${PROJECT_ID}/${SERVICE_NAME}" \
+  --image="${REGION}-docker.pkg.dev/${PROJECT_ID}/${ARTIFACT_REPO}/${SERVICE_NAME}" \
   --region="${REGION}" \
   --platform=managed \
   --"${SERVICE_VISIBILITY}" \

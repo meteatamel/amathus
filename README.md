@@ -2,15 +2,15 @@
 
 Amathus reads Cyprus RSS news feeds in Turkish, Greek, and English, transforms them into a common feed format, and exposes them behind a Web API with a cross-platform Flutter client (Web, iOS, Android, macOS).
 
-- **Backend (`Amathus/`)**: Written in **C# 14 / ASP.NET Core (.NET 10.0)** and deployed as 3 Cloud Run microservices (`amathus-reader`, `amathus-converter`, `amathus-web`) on Google Cloud (`events-atamel`).
+- **Backend (`Amathus/`)**: Written in **C# 14 / ASP.NET Core (.NET 10.0)** and deployed as 3 Cloud Run microservices (`amathus-reader`, `amathus-converter`, `amathus-web`) on Google Cloud (`cbn-amathus-atamel`).
 - **Frontend (`AmathusClient/`)**: Written in **Flutter 3.41 / Dart 3.11** (Material 3) and deployed as a Cloud Run web application (`amathus-client`).
 
 ## Architecture
 
 ![Architecture](./Amathus/Shared/architecture.png)
 
-1. **`Amathus.Reader` (`amathus-reader`)**: Invoked every hour (`0 * * * *`) by Cloud Scheduler (`amathus-reader-job`). Fetches the 34 active RSS feeds configured in [`Amathus/Shared/amathussources.json`](./Amathus/Shared/amathussources.json) in parallel and uploads raw XML feeds to Cloud Storage (`gs://amathus-events-atamel-bucket`).
-2. **`Amathus.Converter` (`amathus-converter`)**: Triggered by Pub/Sub push notifications (`amathus-events-atamel-topic`) on Cloud Storage `OBJECT_FINALIZE` events. Parses and cleans the raw feeds into normalized `Feed` / `FeedItem` documents, stores them in Firestore (`feeds` collection), and analyzes all feeds to generate the daily `NewsOverview` (top stories with narratives in English, Turkish, and Greek plus links to reporting newspapers) in Firestore (`overviews` collection).
+1. **`Amathus.Reader` (`amathus-reader`)**: Invoked every hour (`0 * * * *`) by Cloud Scheduler (`amathus-reader-job`). Fetches the 34 active RSS feeds configured in [`Amathus/Shared/amathussources.json`](./Amathus/Shared/amathussources.json) in parallel and uploads raw XML feeds to Cloud Storage (`gs://amathus-cbn-amathus-atamel-bucket`).
+2. **`Amathus.Converter` (`amathus-converter`)**: Triggered by Pub/Sub push notifications (`amathus-cbn-amathus-atamel-topic`) on Cloud Storage `OBJECT_FINALIZE` events. Parses and cleans the raw feeds into normalized `Feed` / `FeedItem` documents, stores them in Firestore (`feeds` collection), and analyzes all feeds to generate the daily `NewsOverview` (top stories with narratives in English, Turkish, and Greek plus links to reporting newspapers) in Firestore (`overviews` collection).
 3. **`Amathus.Web` (`amathus-web`)**: Public REST API serving `/api/v1/overview`, `/api/v1/feeds`, `/api/v1/feeditems`, `/api/v1/feeditems/{id}`, `/api/v1/translate` (powered by Google Cloud Translation API V2 `translate.googleapis.com`), and `/api/v1/imageproxy?url=...` (CORS-enabled image proxy for Flutter Web).
 4. **`AmathusClient` (`amathus-client`)**: Flutter client for Web, iOS, Android, and macOS.
 
@@ -54,9 +54,9 @@ docker run -p 8080:8080 amathus-web
 
 ---
 
-## Google Cloud Deployment (`events-atamel`)
+## Google Cloud Deployment (`cbn-amathus-atamel`)
 
-Make sure `gcloud` is authenticated and inside the [`Amathus`](./Amathus) folder (`scripts/config` defaults to `PROJECT_ID=events-atamel` and `REGION=europe-west1`).
+Make sure `gcloud` is authenticated and inside the [`Amathus`](./Amathus) folder (`scripts/config` defaults to `PROJECT_ID=cbn-amathus-atamel` and `REGION=europe-west1`).
 
 ### 1. Enable Required Google Cloud APIs (One-Time)
 
@@ -71,7 +71,7 @@ Make sure `gcloud` is authenticated and inside the [`Amathus`](./Amathus) folder
 ./scripts/deploy reader public
 ```
 
-Set up the Cloud Storage bucket (`gs://amathus-events-atamel-bucket`) and Cloud Scheduler job (`amathus-reader-job`):
+Set up the Cloud Storage bucket (`gs://amathus-cbn-amathus-atamel-bucket`) and Cloud Scheduler job (`amathus-reader-job`):
 
 ```bash
 ./scripts/setup_reader
@@ -84,7 +84,7 @@ Set up the Cloud Storage bucket (`gs://amathus-events-atamel-bucket`) and Cloud 
 ./scripts/deploy converter public
 ```
 
-Set up the Pub/Sub topic (`amathus-events-atamel-topic`), Cloud Storage bucket notification, and push subscription (`amathus-events-atamel-topic-subscription`):
+Set up the Pub/Sub topic (`amathus-cbn-amathus-atamel-topic`), Cloud Storage bucket notification, and push subscription (`amathus-cbn-amathus-atamel-topic-subscription`):
 
 ```bash
 ./scripts/setup_converter

@@ -31,7 +31,7 @@ namespace Amathus.Common.Overview
     public static class PodcastTtsService
     {
         public const string DefaultVoicePreset = "chirp_aoede_puck";
-        private const string GoogleCloudProjectId = "events-atamel";
+        private const string GoogleCloudProjectId = "cbn-amathus-atamel";
 
         private static readonly HttpClient GoogleTtsHttp = new HttpClient
         {

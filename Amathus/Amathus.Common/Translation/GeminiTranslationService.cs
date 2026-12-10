@@ -110,7 +110,7 @@ namespace Amathus.Common.Translation
         private static readonly SemaphoreSlim CredentialLock = new(1, 1);
         private static GoogleCredential _cachedCredential;
 
-        private static string _projectId = "events-atamel";
+        private static string _projectId = "cbn-amathus-atamel";
         private static IFeedStore _persistentStore;
         private static ILogger _logger;
 

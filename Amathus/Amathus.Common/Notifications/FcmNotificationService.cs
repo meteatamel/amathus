@@ -46,7 +46,7 @@ namespace Amathus.Common.Notifications
         public const string DefaultFallbackTimeZone = "Europe/Nicosia";
 
         private const int MaxMulticastBatchSize = 500;
-        private const string DefaultClientUrl = "https://amathus-client-1086570528700.europe-west1.run.app/";
+        private const string DefaultClientUrl = "https://atamel.dev/apps/cyprus-bicommunal-news/";
 
         private static readonly object InitLock = new();
         private static FirebaseApp _firebaseApp;
@@ -63,7 +63,7 @@ namespace Amathus.Common.Notifications
             string clientUrl = null,
             IFeedStore feedStore = null)
         {
-            _projectId = string.IsNullOrWhiteSpace(projectId) ? "events-atamel" : projectId.Trim();
+            _projectId = string.IsNullOrWhiteSpace(projectId) ? "cbn-amathus-atamel" : projectId.Trim();
             _clientUrl = string.IsNullOrWhiteSpace(clientUrl) ? DefaultClientUrl : clientUrl.Trim();
             _feedStore = feedStore;
             _logger = logger;

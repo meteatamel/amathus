@@ -1,32 +1,41 @@
-const CACHE_NAME = 'amathus-offline-v19';
+const CACHE_NAME = 'amathus-offline-v20';
+
+const SCOPE_URL = new URL(self.registration.scope);
+const SCOPE_PATH = SCOPE_URL.pathname.endsWith('/')
+  ? SCOPE_URL.pathname
+  : `${SCOPE_URL.pathname}/`;
+
+function scopedUrl(relPath) {
+  return `${SCOPE_PATH}${relPath.replace(/^\/+/, '')}`;
+}
 
 const ESSENTIAL_SHELL_URLS = [
-  '/',
-  '/index.html',
+  SCOPE_PATH,
+  scopedUrl('index.html'),
 ];
 
 const PRECACHE_URLS = [
-  '/',
-  '/index.html',
-  '/flutter_bootstrap.js',
-  '/main.dart.js',
-  '/manifest.json',
-  '/version.json',
-  '/favicon.png',
-  '/icons/Icon-192.png',
-  '/assets/FontManifest.json',
-  '/assets/AssetManifest.bin',
-  '/assets/AssetManifest.bin.json',
-  '/assets/fonts/MaterialIcons-Regular.otf',
-  '/assets/packages/cupertino_icons/assets/CupertinoIcons.ttf',
-  '/assets/packages/font_awesome_flutter/lib/fonts/Font-Awesome-7-Brands-Regular-400.otf',
-  '/assets/assets/launcher/icon.png',
-  '/assets/shaders/ink_sparkle.frag',
-  '/assets/shaders/stretch_effect.frag',
-  '/canvaskit/chromium/canvaskit.js',
-  '/canvaskit/chromium/canvaskit.wasm',
-  '/canvaskit/canvaskit.js',
-  '/canvaskit/canvaskit.wasm',
+  SCOPE_PATH,
+  scopedUrl('index.html'),
+  scopedUrl('flutter_bootstrap.js'),
+  scopedUrl('main.dart.js'),
+  scopedUrl('manifest.json'),
+  scopedUrl('version.json'),
+  scopedUrl('favicon.png'),
+  scopedUrl('icons/Icon-192.png'),
+  scopedUrl('assets/FontManifest.json'),
+  scopedUrl('assets/AssetManifest.bin'),
+  scopedUrl('assets/AssetManifest.bin.json'),
+  scopedUrl('assets/fonts/MaterialIcons-Regular.otf'),
+  scopedUrl('assets/packages/cupertino_icons/assets/CupertinoIcons.ttf'),
+  scopedUrl('assets/packages/font_awesome_flutter/lib/fonts/Font-Awesome-7-Brands-Regular-400.otf'),
+  scopedUrl('assets/assets/launcher/icon.png'),
+  scopedUrl('assets/shaders/ink_sparkle.frag'),
+  scopedUrl('assets/shaders/stretch_effect.frag'),
+  scopedUrl('canvaskit/chromium/canvaskit.js'),
+  scopedUrl('canvaskit/chromium/canvaskit.wasm'),
+  scopedUrl('canvaskit/canvaskit.js'),
+  scopedUrl('canvaskit/canvaskit.wasm'),
 ];
 
 let precachePromise = null;
@@ -137,9 +146,9 @@ self.addEventListener('message', (event) => {
 
 function isCacheFirstStaticAsset(pathname) {
   return (
-    pathname.startsWith('/canvaskit/') ||
-    pathname.startsWith('/icons/') ||
-    pathname.startsWith('/assets/shaders/')
+    pathname.startsWith(scopedUrl('canvaskit/')) ||
+    pathname.startsWith(scopedUrl('icons/')) ||
+    pathname.startsWith(scopedUrl('assets/shaders/'))
   );
 }
 
@@ -173,8 +182,8 @@ async function matchFromCache(req, url) {
 
   if (req.mode === 'navigate') {
     const rootCached =
-      (await caches.match('/index.html')) ||
-      (await caches.match('/'));
+      (await caches.match(scopedUrl('index.html'))) ||
+      (await caches.match(SCOPE_PATH));
     if (rootCached) {
       return rootCached;
     }
@@ -193,7 +202,11 @@ self.addEventListener('fetch', (event) => {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     return;
   }
-  if (url.origin === self.location.origin && url.pathname === '/firebase-messaging-sw.js') {
+  if (
+    url.origin === self.location.origin &&
+    (url.pathname === '/firebase-messaging-sw.js' ||
+      url.pathname === scopedUrl('firebase-messaging-sw.js'))
+  ) {
     return;
   }
 

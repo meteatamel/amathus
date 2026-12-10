@@ -64,7 +64,7 @@ namespace Amathus.Web.Controllers
         {
             _store = store;
             _logger = logger;
-            var projectId = configuration?["Amathus:ProjectId"] ?? "events-atamel";
+            var projectId = configuration?["Amathus:ProjectId"] ?? "cbn-amathus-atamel";
             GeminiTranslationService.Configure(projectId, store, logger);
         }
 

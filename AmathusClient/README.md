@@ -64,7 +64,7 @@ flutter build ios --debug
 
 ## Deploy Flutter Web Frontend to Google Cloud Run
 
-A deployment script [`scripts/deploy_web`](./scripts/deploy_web) and [`Dockerfile`](./Dockerfile) (Nginx on port `8080`) are provided to build the Flutter Web release bundle and deploy it to Cloud Run (`amathus-client` in project `events-atamel`, region `europe-west1`):
+A deployment script [`scripts/deploy_web`](./scripts/deploy_web) and [`Dockerfile`](./Dockerfile) (Nginx on port `8080`) are provided to build the Flutter Web release bundle and deploy it to Cloud Run (`amathus-client` in project `cbn-amathus-atamel`, region `europe-west1`):
 
 ```sh
 ./scripts/deploy_web

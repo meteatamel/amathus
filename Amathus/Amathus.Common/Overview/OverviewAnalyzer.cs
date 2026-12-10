@@ -77,12 +77,12 @@ namespace Amathus.Common.Overview
         private readonly IWeatherService _weatherService;
 
         public OverviewAnalyzer(
-            string projectId = "events-atamel",
+            string projectId = "cbn-amathus-atamel",
             ILogger logger = null,
             string location = "europe-west1",
             IWeatherService weatherService = null)
         {
-            _projectId = string.IsNullOrWhiteSpace(projectId) ? "events-atamel" : projectId;
+            _projectId = string.IsNullOrWhiteSpace(projectId) ? "cbn-amathus-atamel" : projectId;
             GeminiTranslationService.Configure(projectId: _projectId, logger: logger);
             _location = string.IsNullOrWhiteSpace(location) ? "europe-west1" : location;
             _logger = logger;

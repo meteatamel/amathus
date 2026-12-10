@@ -1,10 +1,11 @@
 #!/bin/bash
 
-PROJECT_ID="${PROJECT_ID:-events-atamel}"
+PROJECT_ID="${PROJECT_ID:-cbn-amathus-atamel}"
 PROJECT_NUMBER="$(gcloud projects describe "${PROJECT_ID}" --format='value(projectNumber)' --quiet)"
 REGION="${REGION:-europe-west1}"
-BUCKET_ID="${BUCKET_ID:-amathus-events-atamel-bucket}"
-TOPIC_NAME="${TOPIC_NAME:-amathus-events-atamel-topic}"
+ARTIFACT_REPO="${ARTIFACT_REPO:-amathus}"
+BUCKET_ID="${BUCKET_ID:-amathus-cbn-amathus-atamel-bucket}"
+TOPIC_NAME="${TOPIC_NAME:-amathus-cbn-amathus-atamel-topic}"
 
 set_service() {
   echo "$1" "$2"

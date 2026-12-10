@@ -1,13 +1,25 @@
 #!/bin/bash
 set -e
 
-PROJECT_ID="${PROJECT_ID:-events-atamel}"
+PROJECT_ID="${PROJECT_ID:-cbn-amathus-atamel}"
 REGION="${REGION:-europe-west1}"
+ARTIFACT_REPO="${ARTIFACT_REPO:-amathus}"
 SERVICE_NAME="amathus-client"
-IMAGE="gcr.io/${PROJECT_ID}/${SERVICE_NAME}"
+BASE_HREF="${BASE_HREF:-/apps/cyprus-bicommunal-news/}"
+IMAGE="${REGION}-docker.pkg.dev/${PROJECT_ID}/${ARTIFACT_REPO}/${SERVICE_NAME}"
 
-echo "Building Flutter Web release bundle..."
-flutter build web --release
+echo "Building Flutter Web release bundle (base-href: ${BASE_HREF})..."
+flutter build web --release --base-href "${BASE_HREF}"
+
+gcloud artifacts repositories describe "${ARTIFACT_REPO}" \
+  --project="${PROJECT_ID}" \
+  --location="${REGION}" \
+  --quiet >/dev/null 2>&1 || \
+  gcloud artifacts repositories create "${ARTIFACT_REPO}" \
+    --project="${PROJECT_ID}" \
+    --location="${REGION}" \
+    --repository-format=docker \
+    --quiet
 
 echo "Building container image ${IMAGE} via Cloud Build..."
 gcloud builds submit \

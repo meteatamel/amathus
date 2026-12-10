@@ -61,7 +61,7 @@ namespace Amathus.Converter
             services.AddSingleton<IOverviewAnalyzer>(container =>
             {
                 var logger = container.GetRequiredService<ILogger<OverviewAnalyzer>>();
-                var projectId = Configuration["Amathus:ProjectId"] ?? "events-atamel";
+                var projectId = Configuration["Amathus:ProjectId"] ?? "cbn-amathus-atamel";
                 return new OverviewAnalyzer(projectId, logger);
             });
 
@@ -69,7 +69,7 @@ namespace Amathus.Converter
             {
                 var logger = container.GetRequiredService<ILogger<FcmNotificationService>>();
                 var feedStore = container.GetRequiredService<IFeedStore>();
-                var projectId = Configuration["Amathus:ProjectId"] ?? "events-atamel";
+                var projectId = Configuration["Amathus:ProjectId"] ?? "cbn-amathus-atamel";
                 var clientUrl = Configuration["Amathus:ClientUrl"];
                 return new FcmNotificationService(projectId, logger, clientUrl, feedStore);
             });

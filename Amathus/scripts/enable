@@ -8,6 +8,7 @@ set -v
 
 gcloud services enable \
   --project="${PROJECT_ID}" \
+  artifactregistry.googleapis.com \
   cloudbuild.googleapis.com \
   run.googleapis.com \
   firestore.googleapis.com \
@@ -17,4 +18,8 @@ gcloud services enable \
   translate.googleapis.com \
   texttospeech.googleapis.com \
   aiplatform.googleapis.com \
+  firebase.googleapis.com \
+  fcm.googleapis.com \
+  fcmregistrations.googleapis.com \
+  firebaseinstallations.googleapis.com \
   --quiet

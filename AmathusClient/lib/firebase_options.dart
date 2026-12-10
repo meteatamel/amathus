@@ -3,9 +3,9 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 
 /// Web Push (VAPID) public key from Firebase Console -> Project Settings -> Cloud Messaging.
 const String kWebPushVapidKey =
-    'BDnBjV1EbwjSDrsQHTiNzebzO6l61KbLU7jPAuR99iHp-hNYdLhkc8-xY6WjOv_jX8VYLljSvstCXdAOsW7Fn78';
+    'BIZ4atnJ4rFkE_29O4ENJXId8BuUbEUwPaEpRC5GkBs8APSSuW5gEZV4zPYv_amWXAVylXpgpoPCiYSWZozDU2U';
 
-/// Firebase configuration for Amathus (project: events-atamel).
+/// Firebase configuration for Amathus (project: cbn-amathus-atamel).
 ///
 /// Web is configured directly below. When building native Android/iOS store
 /// releases, drop in `google-services.json` (Android) and
@@ -20,12 +20,11 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions web = FirebaseOptions(
-    apiKey: 'AIzaSyD_V4Joz-pXtBSU9LQ8srBc8BXtdfPYzys',
-    appId: '1:1086570528700:web:8c30efa9f04507bf9675b9',
-    messagingSenderId: '1086570528700',
-    projectId: 'events-atamel',
-    authDomain: 'events-atamel.firebaseapp.com',
-    storageBucket: 'events-atamel.firebasestorage.app',
-    measurementId: 'G-6KGJ0WKS78',
+    apiKey: 'AIzaSyB72jhjMa7a-27Bs-aSYGdCeRW88nN_OKo',
+    appId: '1:652159231495:web:f8436cf05a1c13f2e1eca2',
+    messagingSenderId: '652159231495',
+    projectId: 'cbn-amathus-atamel',
+    authDomain: 'cbn-amathus-atamel.firebaseapp.com',
+    storageBucket: 'cbn-amathus-atamel.firebasestorage.app',
   );
 }

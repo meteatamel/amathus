@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart';
 
 const String defaultAppBaseUrl = String.fromEnvironment(
   'APP_BASE_URL',
-  defaultValue: 'https://amathus-client-1086570528700.europe-west1.run.app',
+  defaultValue: 'https://atamel.dev/apps/cyprus-bicommunal-news',
 );
 
 class SharePayload {
