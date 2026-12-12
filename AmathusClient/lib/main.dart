@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:amathus/controllers/app_update_controller.dart';
 import 'package:amathus/controllers/notifications_controller.dart';
 import 'package:amathus/models/feeditem.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
@@ -20,6 +22,8 @@ Future<void> main() async {
   timeago.setLocaleMessages('en', timeago.EnMessages());
   await Constants.initLanguage();
   NotificationsController.instance
+      .attachScaffoldMessenger(_rootScaffoldMessengerKey);
+  AppUpdateController.instance
       .attachScaffoldMessenger(_rootScaffoldMessengerKey);
   await NotificationsController.instance.init();
 
@@ -94,17 +98,37 @@ class _DeepLinkHost extends StatefulWidget {
   State<_DeepLinkHost> createState() => _DeepLinkHostState();
 }
 
-class _DeepLinkHostState extends State<_DeepLinkHost> {
+class _DeepLinkHostState extends State<_DeepLinkHost>
+    with WidgetsBindingObserver {
   bool _handled = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    AppUpdateController.instance
+        .attachScaffoldMessenger(_rootScaffoldMessengerKey);
     final target = parseArticleDeepLink(widget.initialUri);
-    if (target != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(AppUpdateController.instance.checkOnLaunch());
+      if (target != null) {
         _openDeepLink(target);
-      });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(
+        AppUpdateController.instance.checkForDownloadedUpdateOnResume(),
+      );
     }
   }
 

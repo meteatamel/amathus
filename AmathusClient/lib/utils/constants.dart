@@ -1318,6 +1318,58 @@ String weatherRegionLabel(String region) {
   }
 }
 
+// In-app updates (Android / Google Play)
+String get APP_UPDATE_SECTION_TITLE => _trElEn(
+      "Uygulama Güncellemeleri",
+      "Ενημερώσεις Εφαρμογής",
+      "App Updates",
+    );
+String get APP_UPDATE_CARD_SUBTITLE => _trElEn(
+      "Google Play üzerinden yeni sürümleri kontrol edin.",
+      "Ελέγξτε για νέες εκδόσεις στο Google Play.",
+      "Check Google Play for a newer version.",
+    );
+String get APP_UPDATE_CHECK_BUTTON => _trElEn(
+      "Denetle",
+      "Έλεγχος",
+      "Check",
+    );
+String get APP_UPDATE_CHECKING => _trElEn(
+      "Güncellemeler denetleniyor...",
+      "Έλεγχος για ενημερώσεις...",
+      "Checking for updates...",
+    );
+String get APP_UPDATE_DOWNLOADING => _trElEn(
+      "Güncelleme indiriliyor...",
+      "Λήψη ενημέρωσης...",
+      "Downloading update...",
+    );
+String get APP_UPDATE_READY_TITLE => _trElEn(
+      "Güncelleme yüklemeye hazır",
+      "Η ενημέρωση είναι έτοιμη",
+      "Update ready to install",
+    );
+String get APP_UPDATE_RESTART_ACTION => _trElEn(
+      "Yeniden Başlat",
+      "Επανεκκίνηση",
+      "Restart",
+    );
+String get APP_UPDATE_SNACKBAR_READY => _trElEn(
+      "Yeni bir güncelleme indirildi. Yüklemek için yeniden başlatın.",
+      "Λήφθηκε νέα ενημέρωση. Κάντε επανεκκίνηση για εγκατάσταση.",
+      "An update has been downloaded. Restart to install.",
+    );
+String get APP_UPDATE_UP_TO_DATE => _trElEn(
+      "En güncel sürümü kullanıyorsunuz.",
+      "Χρησιμοποιείτε την πιο πρόσφατη έκδοση.",
+      "You're using the latest version.",
+    );
+String get APP_UPDATE_CHECK_FAILED => _trElEn(
+      "Şu anda güncellemeler denetlenemiyor.",
+      "Δεν είναι δυνατός ο έλεγχος για ενημερώσεις αυτή τη στιγμή.",
+      "Unable to check for updates right now.",
+    );
+
 const Set<String> _darkLogoFeedIds = {
   'cyprustoday',
   'gundemkibris',

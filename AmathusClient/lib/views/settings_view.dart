@@ -1,3 +1,4 @@
+import 'package:amathus/controllers/app_update_controller.dart';
 import 'package:amathus/controllers/feeds_controller.dart';
 import 'package:amathus/controllers/feeds_storage.dart';
 import 'package:amathus/models/feed.dart';
@@ -112,6 +113,10 @@ class _ReorderableFeedListState extends State<_ReorderableFeedList> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (AppUpdateController.instance.isSupportedPlatform) ...[
+                      const _AppUpdateCard(),
+                      const SizedBox(height: 18),
+                    ],
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
@@ -198,6 +203,136 @@ class _ReorderableFeedListState extends State<_ReorderableFeedList> {
 
     FeedsController.setCachedFeeds(items);
     _storage.write(items);
+  }
+}
+
+class _AppUpdateCard extends StatelessWidget {
+  const _AppUpdateCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = AppUpdateController.instance;
+    return ValueListenableBuilder<AppUpdateStatus>(
+      valueListenable: controller.statusNotifier,
+      builder: (context, status, _) {
+        final isBusy = status == AppUpdateStatus.checking ||
+            status == AppUpdateStatus.downloading;
+        final isReady = status == AppUpdateStatus.downloaded;
+
+        final String subtitle;
+        switch (status) {
+          case AppUpdateStatus.checking:
+            subtitle = Constants.APP_UPDATE_CHECKING;
+            break;
+          case AppUpdateStatus.downloading:
+            subtitle = Constants.APP_UPDATE_DOWNLOADING;
+            break;
+          case AppUpdateStatus.downloaded:
+            subtitle = Constants.APP_UPDATE_READY_TITLE;
+            break;
+          case AppUpdateStatus.idle:
+            subtitle = Constants.APP_UPDATE_CARD_SUBTITLE;
+            break;
+        }
+
+        return Card(
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(
+              color: isReady
+                  ? const Color(0xFF0F2942)
+                  : const Color(0xFFE2E8F0),
+              width: isReady ? 1.5 : 1,
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F2942).withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    isReady
+                        ? Icons.system_update_rounded
+                        : Icons.update_rounded,
+                    size: 20,
+                    color: const Color(0xFF0F2942),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        Constants.APP_UPDATE_SECTION_TITLE,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.blueGrey.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                if (isBusy)
+                  const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: Color(0xFF0F2942),
+                    ),
+                  )
+                else if (isReady)
+                  FilledButton(
+                    onPressed: () => controller.completeUpdate(),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF0F2942),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                    ),
+                    child: Text(Constants.APP_UPDATE_RESTART_ACTION),
+                  )
+                else
+                  OutlinedButton(
+                    onPressed: () =>
+                        controller.checkForUpdate(userInitiated: true),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF0F2942),
+                      side: const BorderSide(color: Color(0xFFCBD5E1)),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                    ),
+                    child: Text(Constants.APP_UPDATE_CHECK_BUTTON),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 
