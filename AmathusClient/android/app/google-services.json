@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "652159231495",
+    "project_id": "cbn-amathus-atamel",
+    "storage_bucket": "cbn-amathus-atamel.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:652159231495:android:65e1d4daa14d0959e1eca2",
+        "android_client_info": {
+          "package_name": "dev.atamel.cyprusbicommunalnews"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDxDPlJVs8pwyTkAtzE5mtDLcsyilc0Gpg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
