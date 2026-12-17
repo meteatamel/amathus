@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:amathus/models/feed.dart';
 import 'package:amathus/models/feeditem.dart';
@@ -7,16 +9,39 @@ import 'package:amathus/views/common/offline_banner.dart';
 
 import 'feeditems_storage.dart';
 
+const int _feedItemsBytesIsolateThreshold = 16 * 1024;
+
+(List<Feed>, String) _decodeFeedListResponseBytes(Uint8List bytes) {
+  final raw = utf8.decode(bytes);
+  final feeds = parseFeedListJsonString(raw);
+  return (feeds, raw);
+}
+
+(Feed, String) _decodeSingleFeedResponseBytes(Uint8List bytes) {
+  final raw = utf8.decode(bytes);
+  final feed = parseFeedJsonString(raw);
+  return (feed, raw);
+}
+
 class FeedItemsController {
   final FeedItemsStorage _storage = FeedItemsStorage();
 
   static List<Feed>? _cachedRecentFeeds;
   static List<Feed>? _cachedColumnistFeeds;
+  static DateTime? _recentFetchedAt;
+  static DateTime? _columnistsFetchedAt;
+  static Future<List<Feed>?>? _inFlightRecent;
+  static Future<List<Feed>?>? _inFlightColumnists;
   static final Map<String, Feed> _cachedFeedsById = {};
+  static const Duration _memoryTtl = Duration(seconds: 60);
 
   static void clearCache() {
     _cachedRecentFeeds = null;
     _cachedColumnistFeeds = null;
+    _recentFetchedAt = null;
+    _columnistsFetchedAt = null;
+    _inFlightRecent = null;
+    _inFlightColumnists = null;
     _cachedFeedsById.clear();
   }
 
@@ -82,11 +107,13 @@ class FeedItemsController {
       );
       if (response.statusCode == 200) {
         ConnectivityController.instance.reportOnline();
-        final decoded =
-            json.decode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-        final feed = Feed.fromJson(decoded);
+        final bytes = response.bodyBytes;
+        final (feed, rawJson) =
+            (!kIsWeb && bytes.length >= _feedItemsBytesIsolateThreshold)
+                ? await compute(_decodeSingleFeedResponseBytes, bytes)
+                : _decodeSingleFeedResponseBytes(bytes);
         _cachedFeedsById[key] = feed;
-        await _storage.writeById(feed);
+        unawaited(_storage.writeByIdRaw(feed.id, rawJson));
         return feed;
       }
     } catch (e) {
@@ -113,7 +140,33 @@ class FeedItemsController {
     return _cachedRecentFeeds;
   }
 
-  Future<List<Feed>?> readRecent({int limit = 200}) async {
+  Future<List<Feed>?> readRecent({
+    int limit = 200,
+    bool forceRefresh = false,
+  }) async {
+    if (!forceRefresh &&
+        _cachedRecentFeeds != null &&
+        _cachedRecentFeeds!.isNotEmpty &&
+        _recentFetchedAt != null &&
+        DateTime.now().difference(_recentFetchedAt!) < _memoryTtl) {
+      return _cachedRecentFeeds;
+    }
+    if (!forceRefresh && _inFlightRecent != null) {
+      return _inFlightRecent;
+    }
+
+    final future = _fetchRecent(limit: limit);
+    _inFlightRecent = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_inFlightRecent, future)) {
+        _inFlightRecent = null;
+      }
+    }
+  }
+
+  Future<List<Feed>?> _fetchRecent({required int limit}) async {
     ConnectivityController.instance.syncBrowserStatus();
     try {
       final ts = DateTime.now().millisecondsSinceEpoch;
@@ -124,17 +177,18 @@ class FeedItemsController {
       );
       if (response.statusCode == 200) {
         ConnectivityController.instance.reportOnline();
-        final decoded =
-            json.decode(utf8.decode(response.bodyBytes)) as List<dynamic>;
-        final feeds = decoded
-            .map((i) => Feed.fromJson(i as Map<String, dynamic>))
-            .toList();
+        final bytes = response.bodyBytes;
+        final (feeds, rawJson) =
+            (!kIsWeb && bytes.length >= _feedItemsBytesIsolateThreshold)
+                ? await compute(_decodeFeedListResponseBytes, bytes)
+                : _decodeFeedListResponseBytes(bytes);
         if (feeds.isNotEmpty) {
           _cachedRecentFeeds = feeds;
+          _recentFetchedAt = DateTime.now();
           for (final feed in feeds) {
             _cachedFeedsById.putIfAbsent(_normId(feed.id), () => feed);
           }
-          await _storage.writeRecent(feeds);
+          unawaited(_storage.writeRecentRaw(rawJson));
           return feeds;
         }
       }
@@ -159,7 +213,33 @@ class FeedItemsController {
     return _cachedColumnistFeeds;
   }
 
-  Future<List<Feed>?> readColumnists({int limit = 200}) async {
+  Future<List<Feed>?> readColumnists({
+    int limit = 200,
+    bool forceRefresh = false,
+  }) async {
+    if (!forceRefresh &&
+        _cachedColumnistFeeds != null &&
+        _cachedColumnistFeeds!.isNotEmpty &&
+        _columnistsFetchedAt != null &&
+        DateTime.now().difference(_columnistsFetchedAt!) < _memoryTtl) {
+      return _cachedColumnistFeeds;
+    }
+    if (!forceRefresh && _inFlightColumnists != null) {
+      return _inFlightColumnists;
+    }
+
+    final future = _fetchColumnists(limit: limit);
+    _inFlightColumnists = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_inFlightColumnists, future)) {
+        _inFlightColumnists = null;
+      }
+    }
+  }
+
+  Future<List<Feed>?> _fetchColumnists({required int limit}) async {
     ConnectivityController.instance.syncBrowserStatus();
     try {
       final ts = DateTime.now().millisecondsSinceEpoch;
@@ -170,14 +250,15 @@ class FeedItemsController {
       );
       if (response.statusCode == 200) {
         ConnectivityController.instance.reportOnline();
-        final decoded =
-            json.decode(utf8.decode(response.bodyBytes)) as List<dynamic>;
-        final feeds = decoded
-            .map((i) => Feed.fromJson(i as Map<String, dynamic>))
-            .toList();
+        final bytes = response.bodyBytes;
+        final (feeds, rawJson) =
+            (!kIsWeb && bytes.length >= _feedItemsBytesIsolateThreshold)
+                ? await compute(_decodeFeedListResponseBytes, bytes)
+                : _decodeFeedListResponseBytes(bytes);
         if (feeds.isNotEmpty) {
           _cachedColumnistFeeds = feeds;
-          await _storage.writeColumnists(feeds);
+          _columnistsFetchedAt = DateTime.now();
+          unawaited(_storage.writeColumnistsRaw(rawJson));
           return feeds;
         }
       }

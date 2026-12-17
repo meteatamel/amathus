@@ -55,16 +55,15 @@ class FeedImage extends StatelessWidget {
               : CachedNetworkImage(
                   imageUrl: resolvedUrl,
                   fit: BoxFit.contain,
-                  placeholder: (context, url) => Center(
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: darkBg
-                            ? Colors.white70
-                            : Theme.of(context).colorScheme.primary,
-                      ),
+                  memCacheWidth: (width * 3).round(),
+                  memCacheHeight: (height * 3).round(),
+                  fadeInDuration: const Duration(milliseconds: 120),
+                  placeholder: (context, url) => Container(
+                    decoration: BoxDecoration(
+                      color: darkBg
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(4),
                     ),
                   ),
                   errorWidget: (context, url, error) =>

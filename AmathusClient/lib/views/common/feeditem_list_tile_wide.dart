@@ -139,6 +139,8 @@ class FeedItemListTileWide extends StatelessWidget {
                                 : CachedNetworkImage(
                                     imageUrl: resolvedImage,
                                     fit: BoxFit.cover,
+                                    memCacheWidth: 372,
+                                    memCacheHeight: 258,
                                     errorWidget: (context, url, error) =>
                                         const SizedBox.shrink(),
                                   ),

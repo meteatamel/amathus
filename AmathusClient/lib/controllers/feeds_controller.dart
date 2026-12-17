@@ -10,27 +10,58 @@ import 'feeds_storage.dart';
 class FeedsController {
   final FeedsStorage _storage = FeedsStorage();
   static List<Feed>? _storedFeeds;
+  static DateTime? _fetchedAt;
+  static Future<List<Feed>?>? _inFlightReadAll;
+  static const Duration _memoryTtl = Duration(minutes: 5);
 
   static void clearCache() {
     _storedFeeds = null;
+    _fetchedAt = null;
+    _inFlightReadAll = null;
   }
 
   static void setCachedFeeds(List<Feed> feeds) {
     _storedFeeds = List<Feed>.from(feeds);
   }
 
-  Future<List<Feed>?> readAll() async {
+  Future<List<Feed>?> readAll({bool forceRefresh = false}) async {
+    if (!forceRefresh &&
+        _storedFeeds != null &&
+        _storedFeeds!.isNotEmpty &&
+        _fetchedAt != null &&
+        DateTime.now().difference(_fetchedAt!) < _memoryTtl) {
+      return _storedFeeds;
+    }
+    if (!forceRefresh && _inFlightReadAll != null) {
+      return _inFlightReadAll;
+    }
+
+    final future = _fetchAll();
+    _inFlightReadAll = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_inFlightReadAll, future)) {
+        _inFlightReadAll = null;
+      }
+    }
+  }
+
+  Future<List<Feed>?> _fetchAll() async {
     ConnectivityController.instance.syncBrowserStatus();
     try {
       final ts = DateTime.now().millisecondsSinceEpoch;
-      final response = await http.get(Uri.parse('${Constants.URL_FEEDS}?_t=$ts'));
+      final response =
+          await http.get(Uri.parse('${Constants.URL_FEEDS}?_t=$ts'));
       if (response.statusCode == 200) {
         ConnectivityController.instance.reportOnline();
-        final decoded = json.decode(utf8.decode(response.bodyBytes)) as List<dynamic>;
+        final decoded =
+            json.decode(utf8.decode(response.bodyBytes)) as List<dynamic>;
         final receivedFeeds = decoded
             .map((i) => Feed.fromJson(i as Map<String, dynamic>))
             .toList();
         final orderedFeeds = await _orderAndStoreFeeds(receivedFeeds);
+        _fetchedAt = DateTime.now();
         return orderedFeeds;
       }
     } catch (e) {
@@ -64,7 +95,8 @@ class FeedsController {
     final orderedFeeds = <Feed>[];
 
     for (final storedFeed in _storedFeeds!) {
-      final index = remaining.indexWhere((element) => element.id == storedFeed.id);
+      final index =
+          remaining.indexWhere((element) => element.id == storedFeed.id);
       if (index != -1) {
         orderedFeeds.add(remaining.removeAt(index));
       }

@@ -36,6 +36,9 @@ class FeedItem {
   @JsonKey(includeFromJson: false, includeToJson: false)
   Feed? feed;
 
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  String? _cachedEffectiveTopic;
+
   FeedItem(
     this.title,
     this.publishDate,
@@ -48,7 +51,7 @@ class FeedItem {
     this.topic,
   });
 
-  String get effectiveTopic => Constants.resolveTopic(
+  String get effectiveTopic => _cachedEffectiveTopic ??= Constants.resolveTopic(
         topic,
         title: title,
         summary: summary,

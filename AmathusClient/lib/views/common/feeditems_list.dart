@@ -15,6 +15,7 @@ typedef LoadDataCallback = Future<List<FeedItem>?> Function();
 class FeedItemsList extends StatefulWidget {
   final LoadDataCallback? loadDataStorageCallback;
   final LoadDataCallback loadDataCallback;
+  final LoadDataCallback? refreshDataCallback;
   final bool wideTile;
   final BulkTranslateController? bulkController;
   final String? bannerText;
@@ -27,6 +28,7 @@ class FeedItemsList extends StatefulWidget {
     super.key,
     this.loadDataStorageCallback,
     required this.loadDataCallback,
+    this.refreshDataCallback,
     this.wideTile = false,
     this.bulkController,
     this.bannerText,
@@ -166,14 +168,17 @@ class _FeedItemsListState extends State<FeedItemsList> {
     }
   }
 
-  Future<void> _loadDataAndUpdateState() async {
+  Future<void> _loadDataAndUpdateState({bool isUserRefresh = false}) async {
     if (mounted && _items != null) {
       setState(() {
         _isRefreshing = true;
       });
     }
 
-    final items = await widget.loadDataCallback();
+    final callback = isUserRefresh
+        ? (widget.refreshDataCallback ?? widget.loadDataCallback)
+        : widget.loadDataCallback;
+    final items = await callback();
     if (items != null) {
       _syncBulkTranslation(items);
       if (mounted) {
@@ -229,7 +234,7 @@ class _FeedItemsListState extends State<FeedItemsList> {
           final totalCount = filteredItems.length + (hasBanner ? 1 : 0);
 
           content = RefreshIndicator(
-            onRefresh: _loadDataAndUpdateState,
+            onRefresh: () => _loadDataAndUpdateState(isUserRefresh: true),
             child: Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(

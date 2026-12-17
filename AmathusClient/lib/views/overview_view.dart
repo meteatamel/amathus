@@ -1,5 +1,4 @@
 import 'package:amathus/controllers/feeditems_controller.dart';
-import 'package:amathus/controllers/notifications_controller.dart';
 import 'package:amathus/controllers/overview_controller.dart';
 import 'package:amathus/controllers/translate_controller.dart';
 import 'package:amathus/controllers/weather_controller.dart';
@@ -211,6 +210,7 @@ class _OverviewViewState extends State<OverviewView> {
   bool _isLoading = true;
   bool _isRefreshing = false;
   bool _isInitialRefreshSettled = false;
+  bool _latestTabMounted = false;
   int _maxVisibleTopStories = 20;
   bool _isLoadingMoreStories = false;
 
@@ -236,10 +236,6 @@ class _OverviewViewState extends State<OverviewView> {
     Constants.selectedTopicNotifier.addListener(_onTranslateLanguageChanged);
     ConnectivityController.instance.addReconnectListener(_onReconnected);
     ConnectivityController.instance.syncBrowserStatus();
-    _loadLatestCachedData();
-    if (widget.loadServerCallback == null) {
-      _loadLatestData();
-    }
     _loadInitial();
     if (widget.loadServerCallback == null ||
         widget.loadWeatherCallback != null) {
@@ -251,6 +247,15 @@ class _OverviewViewState extends State<OverviewView> {
         widget.loadFallbackColumnistsCallback != null) {
       _loadInitialColumnists();
     }
+    // Defer loading the 200-article "All News" list until after the first frame
+    // so Top Stories renders immediately without contending with large cache reads.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _loadLatestCachedData();
+      if (widget.loadServerCallback == null) {
+        _loadLatestData();
+      }
+    });
   }
 
   Future<void> _loadWeather({bool refresh = false}) async {
@@ -335,12 +340,22 @@ class _OverviewViewState extends State<OverviewView> {
     }
   }
 
-  Future<void> _refreshColumnistsFromServer({bool forceRefresh = false}) async {
+  Future<void> _refreshColumnistsFromServer({
+    bool forceRefresh = false,
+    bool bypassCache = false,
+  }) async {
     NewsOverview? fresh;
     try {
-      final serverLoader = widget.loadServerColumnistsCallback ??
-          _columnistsOverviewController.read;
-      fresh = await serverLoader(refresh: forceRefresh);
+      if (widget.loadServerColumnistsCallback != null) {
+        fresh = await widget.loadServerColumnistsCallback!(
+          refresh: forceRefresh,
+        );
+      } else {
+        fresh = await _columnistsOverviewController.read(
+          refresh: forceRefresh,
+          bypassCache: bypassCache,
+        );
+      }
     } catch (_) {
       fresh = null;
     }
@@ -417,9 +432,9 @@ class _OverviewViewState extends State<OverviewView> {
   }
 
   void _onReconnected() {
-    _refreshFromServer(forceRefresh: false);
-    _refreshColumnistsFromServer(forceRefresh: false);
-    _loadLatestData();
+    _refreshFromServer(forceRefresh: false, bypassCache: true);
+    _refreshColumnistsFromServer(forceRefresh: false, bypassCache: true);
+    _loadLatestData(forceRefresh: true);
   }
 
   void _onTranslateLanguageChanged() {
@@ -652,7 +667,10 @@ class _OverviewViewState extends State<OverviewView> {
     await _refreshFromServer(forceRefresh: false);
   }
 
-  Future<void> _refreshFromServer({bool forceRefresh = false}) async {
+  Future<void> _refreshFromServer({
+    bool forceRefresh = false,
+    bool bypassCache = false,
+  }) async {
     if (mounted) {
       setState(() {
         if (_overview != null) {
@@ -665,8 +683,14 @@ class _OverviewViewState extends State<OverviewView> {
 
     NewsOverview? fresh;
     try {
-      final serverLoader = widget.loadServerCallback ?? _controller.read;
-      fresh = await serverLoader(refresh: forceRefresh);
+      if (widget.loadServerCallback != null) {
+        fresh = await widget.loadServerCallback!(refresh: forceRefresh);
+      } else {
+        fresh = await _controller.read(
+          refresh: forceRefresh,
+          bypassCache: bypassCache,
+        );
+      }
     } catch (_) {
       fresh = null;
     }
@@ -896,6 +920,10 @@ class _OverviewViewState extends State<OverviewView> {
   }
 
   Future<List<FeedItem>?> _loadLatestCachedData() async {
+    final existing = _latestItemsNotifier.value;
+    if (existing.isNotEmpty) {
+      return existing;
+    }
     final feeds = await _feedItemsController.readRecentStored();
     final items = _extractSortedLatestItems(feeds);
     if (items != null && items.isNotEmpty) {
@@ -910,8 +938,9 @@ class _OverviewViewState extends State<OverviewView> {
     return items;
   }
 
-  Future<List<FeedItem>?> _loadLatestData() async {
-    final feeds = await _feedItemsController.readRecent();
+  Future<List<FeedItem>?> _loadLatestData({bool forceRefresh = false}) async {
+    final feeds =
+        await _feedItemsController.readRecent(forceRefresh: forceRefresh);
     final items = _extractSortedLatestItems(feeds);
     if (items != null) {
       _latestItemsNotifier.value = items;
@@ -954,6 +983,9 @@ class _OverviewViewState extends State<OverviewView> {
       builder: (context, _) {
         final mode = Constants.newsViewModeNotifier.value;
         final isTopMode = mode != 'latest';
+        if (!isTopMode) {
+          _latestTabMounted = true;
+        }
         return Scaffold(
           appBar: AppBar(
             centerTitle: true,
@@ -993,31 +1025,8 @@ class _OverviewViewState extends State<OverviewView> {
               ),
             ),
             actions: [
-              ValueListenableBuilder<bool>(
-                valueListenable:
-                    NotificationsController.instance.enabledNotifier,
-                builder: (context, enabled, _) {
-                  return IconButton(
-                    tooltip: Constants.NOTIFICATIONS_TITLE,
-                    icon: Icon(
-                      enabled
-                          ? Icons.notifications_active_rounded
-                          : Icons.notifications_none_rounded,
-                      size: 22,
-                    ),
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const NotificationsView(),
-                        ),
-                      );
-                    },
-                  );
-                },
-              ),
               Padding(
-                padding: const EdgeInsets.only(left: 2, right: 12),
+                padding: const EdgeInsets.only(left: 8, right: 12),
                 child: Center(
                   child: isTopMode
                       ? const OverviewLanguageSelector(lightOnDark: true)
@@ -1047,20 +1056,27 @@ class _OverviewViewState extends State<OverviewView> {
                 builder: (context, _) => UnifiedNewsFilterBar(
                   showSourceFilter: !isTopMode,
                   showNewspaperSelector: !isTopMode,
-                  countsBySource: _computeSourceCounts(isTopMode),
+                  countsBySource:
+                      !isTopMode ? _computeSourceCounts(false) : null,
                   countsByNewspaper:
                       !isTopMode ? _computeNewspaperCounts() : null,
-                  countsByTopic: _computeTopicCounts(isTopMode),
+                  countsByTopic:
+                      !isTopMode ? _computeTopicCounts(false) : null,
                 ),
               ),
               if (isTopMode && (_isRefreshing || _isLoadingMoreStories))
                 const LinearProgressIndicator(minHeight: 2),
               Expanded(
-                child: isTopMode
-                    ? _buildBody(context)
-                    : FeedItemsList(
+                child: IndexedStack(
+                  index: isTopMode ? 0 : 1,
+                  children: [
+                    _buildBody(context),
+                    if (_latestTabMounted)
+                      FeedItemsList(
                         loadDataStorageCallback: _loadLatestCachedData,
                         loadDataCallback: _loadLatestData,
+                        refreshDataCallback: () =>
+                            _loadLatestData(forceRefresh: true),
                         wideTile: true,
                         bulkController: _bulkTranslateController,
                         bannerText: Constants.RECENT_NEWS_BANNER,
@@ -1068,7 +1084,11 @@ class _OverviewViewState extends State<OverviewView> {
                           item.effectiveTopic,
                         ),
                         extraListenable: Constants.selectedTopicNotifier,
-                      ),
+                      )
+                    else
+                      const SizedBox.shrink(),
+                  ],
+                ),
               ),
             ],
           ),
@@ -1225,8 +1245,11 @@ class _OverviewViewState extends State<OverviewView> {
           child: RefreshIndicator(
             onRefresh: () async {
               await Future.wait([
-                _refreshFromServer(forceRefresh: false),
-                _refreshColumnistsFromServer(forceRefresh: false),
+                _refreshFromServer(forceRefresh: false, bypassCache: true),
+                _refreshColumnistsFromServer(
+                  forceRefresh: false,
+                  bypassCache: true,
+                ),
                 if (widget.loadServerCallback == null ||
                     widget.loadWeatherCallback != null)
                   _loadWeather(refresh: true),
@@ -1475,6 +1498,8 @@ class OverviewStoryCard extends StatelessWidget {
                             : CachedNetworkImage(
                                 imageUrl: resolvedImage,
                                 fit: BoxFit.cover,
+                                memCacheWidth: 372,
+                                memCacheHeight: 258,
                                 errorWidget: (context, url, error) =>
                                     const SizedBox.shrink(),
                               ),
@@ -1809,6 +1834,8 @@ class InterleavedColumnCard extends StatelessWidget {
                             : CachedNetworkImage(
                                 imageUrl: resolvedImage,
                                 fit: BoxFit.cover,
+                                memCacheWidth: 372,
+                                memCacheHeight: 258,
                                 errorWidget: (context, url, error) =>
                                     const SizedBox.shrink(),
                               ),

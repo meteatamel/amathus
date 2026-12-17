@@ -324,6 +324,7 @@ class _FeedItemViewState extends State<FeedItemView> {
                 : CachedNetworkImage(
                     imageUrl: resolvedImage,
                     fit: BoxFit.cover,
+                    memCacheWidth: 1080,
                     errorWidget: (context, url, error) =>
                         const SizedBox.shrink(),
                   ),

@@ -1,4 +1,5 @@
 import 'package:amathus/views/columnists_view.dart';
+import 'package:amathus/views/common/main_tabs_host.dart';
 import 'package:amathus/views/common/pwa_install.dart';
 import 'package:amathus/views/contact_view.dart';
 import 'package:amathus/views/notifications_view.dart';
@@ -88,6 +89,12 @@ class AppDrawer extends StatelessWidget {
                   icon: Icons.auto_awesome_rounded,
                   title: Constants.TOP_TAB_LABEL,
                   onTap: () {
+                    final mainTabs = MainTabScope.maybeOf(context);
+                    if (mainTabs != null) {
+                      Navigator.pop(context);
+                      mainTabs.selectTab(0);
+                      return;
+                    }
                     Constants.newsViewModeNotifier.value = 'top';
                     Navigator.pushReplacement(
                       context,
@@ -102,6 +109,12 @@ class AppDrawer extends StatelessWidget {
                   icon: Icons.schedule_rounded,
                   title: Constants.RECENT_NEWS,
                   onTap: () {
+                    final mainTabs = MainTabScope.maybeOf(context);
+                    if (mainTabs != null) {
+                      Navigator.pop(context);
+                      mainTabs.selectTab(1);
+                      return;
+                    }
                     Constants.newsViewModeNotifier.value = 'latest';
                     Navigator.pushReplacement(
                       context,
@@ -115,12 +128,20 @@ class AppDrawer extends StatelessWidget {
                   context,
                   icon: Icons.edit_note_rounded,
                   title: Constants.LATEST_COLUMNS,
-                  onTap: () => Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const ColumnistsView(),
-                    ),
-                  ),
+                  onTap: () {
+                    final mainTabs = MainTabScope.maybeOf(context);
+                    if (mainTabs != null) {
+                      Navigator.pop(context);
+                      mainTabs.selectTab(2);
+                      return;
+                    }
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ColumnistsView(),
+                      ),
+                    );
+                  },
                 ),
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),

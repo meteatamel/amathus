@@ -1,5 +1,6 @@
 import 'package:amathus/utils/constants.dart' as Constants;
 import 'package:amathus/views/columnists_view.dart';
+import 'package:amathus/views/common/main_tabs_host.dart';
 import 'package:amathus/views/overview_view.dart';
 import 'package:flutter/material.dart';
 
@@ -9,6 +10,12 @@ class AppBottomNavigationBar extends StatelessWidget {
   const AppBottomNavigationBar({super.key, required this.selectedIndex});
 
   void _onTapTab(BuildContext context, int targetTab, int activeTab) {
+    final mainTabs = MainTabScope.maybeOf(context);
+    if (mainTabs != null) {
+      mainTabs.selectTab(targetTab);
+      return;
+    }
+
     final isOnColumnsView = selectedIndex == 2;
     if (targetTab == 0) {
       Constants.newsViewModeNotifier.value = 'top';

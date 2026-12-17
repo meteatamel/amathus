@@ -39,7 +39,6 @@ class _ColumnistsViewState extends State<ColumnistsView> {
     super.initState();
     ConnectivityController.instance.addReconnectListener(_onReconnected);
     ConnectivityController.instance.syncBrowserStatus();
-    loadCachedData();
   }
 
   @override
@@ -51,7 +50,7 @@ class _ColumnistsViewState extends State<ColumnistsView> {
   }
 
   void _onReconnected() {
-    loadData();
+    loadData(forceRefresh: true);
   }
 
   bool _matchesVisibleFilter(FeedItem item) {
@@ -189,6 +188,7 @@ class _ColumnistsViewState extends State<ColumnistsView> {
                 child: FeedItemsList(
                   loadDataStorageCallback: loadCachedData,
                   loadDataCallback: loadData,
+                  refreshDataCallback: () => loadData(forceRefresh: true),
                   wideTile: true,
                   bulkController: _bulkTranslateController,
                   bannerText: Constants.COLUMNISTS_BANNER,
@@ -216,7 +216,7 @@ class _ColumnistsViewState extends State<ColumnistsView> {
     return _extractSortedItems(feeds);
   }
 
-  Future<List<FeedItem>?> loadData() async {
+  Future<List<FeedItem>?> loadData({bool forceRefresh = false}) async {
     if (widget.loadServerCallback != null) {
       final items = await widget.loadServerCallback!();
       if (items != null) {
@@ -224,7 +224,7 @@ class _ColumnistsViewState extends State<ColumnistsView> {
       }
       return items;
     }
-    final feeds = await _controller.readColumnists();
+    final feeds = await _controller.readColumnists(forceRefresh: forceRefresh);
     return _extractSortedItems(feeds);
   }
 

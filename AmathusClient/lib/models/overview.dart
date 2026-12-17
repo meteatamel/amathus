@@ -85,32 +85,37 @@ class NewsOverview {
     final firstCyprus = cyprus.take(topCyprusCount).toList();
     final restCyprus = cyprus.skip(firstCyprus.length).toList();
 
+    final firstTopicCounts = <String, int>{};
+    for (final s in firstCyprus) {
+      final t = s.effectiveTopic;
+      firstTopicCounts[t] = (firstTopicCounts[t] ?? 0) + 1;
+    }
+
     for (final targetTopic in const ['economy', 'tech', 'sports', 'culture']) {
-      final countInFirst =
-          firstCyprus.where((s) => s.effectiveTopic == targetTopic).length;
+      final countInFirst = firstTopicCounts[targetTopic] ?? 0;
       if (countInFirst == 0 && firstCyprus.length >= 6) {
-        final matching =
-            restCyprus.where((s) => s.effectiveTopic == targetTopic).toList();
-        final candidate = matching.isNotEmpty ? matching.first : null;
-        if (candidate != null) {
+        final restIdx =
+            restCyprus.indexWhere((s) => s.effectiveTopic == targetTopic);
+        if (restIdx >= 0) {
+          final candidate = restCyprus[restIdx];
           // Find the last index in firstCyprus whose topic appears at least 3 times
           var replaceIdx = -1;
           for (var i = firstCyprus.length - 1; i >= 0; i--) {
             final t = firstCyprus[i].effectiveTopic;
-            final tCount =
-                firstCyprus.where((s) => s.effectiveTopic == t).length;
-            if (tCount >= 3) {
+            if ((firstTopicCounts[t] ?? 0) >= 3) {
               replaceIdx = i;
               break;
             }
           }
           if (replaceIdx >= 0) {
             final displaced = firstCyprus[replaceIdx];
+            final displacedTopic = displaced.effectiveTopic;
             firstCyprus[replaceIdx] = candidate;
-            final restIdx = restCyprus.indexOf(candidate);
-            if (restIdx >= 0) {
-              restCyprus[restIdx] = displaced;
-            }
+            restCyprus[restIdx] = displaced;
+            firstTopicCounts[displacedTopic] =
+                (firstTopicCounts[displacedTopic] ?? 1) - 1;
+            firstTopicCounts[targetTopic] =
+                (firstTopicCounts[targetTopic] ?? 0) + 1;
           }
         }
       }
@@ -719,6 +724,7 @@ class OverviewStory {
   final DateTime publishDate;
   final String? topic;
   final List<OverviewStorySource> sources;
+  String? _cachedEffectiveTopic;
 
   OverviewStory({
     required this.id,
@@ -817,9 +823,10 @@ class OverviewStory {
         if (cleanNarr.isNotEmpty) narrativeEn = cleanNarr;
         break;
     }
+    _cachedEffectiveTopic = null;
   }
 
-  String get effectiveTopic => Constants.resolveTopic(
+  String get effectiveTopic => _cachedEffectiveTopic ??= Constants.resolveTopic(
         topic,
         title: '$titleEn $titleTr $titleEl',
         summary: '$narrativeEn $narrativeTr $narrativeEl',

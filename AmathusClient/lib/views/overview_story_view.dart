@@ -236,6 +236,7 @@ class OverviewStoryView extends StatelessWidget {
                                               : CachedNetworkImage(
                                                   imageUrl: resolvedImage,
                                                   fit: BoxFit.cover,
+                                                  memCacheWidth: 1080,
                                                   errorWidget: (
                                                     context,
                                                     url,

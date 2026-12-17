@@ -132,10 +132,12 @@ class WrappedImageStoryBody extends StatelessWidget {
           maxLines: titleMaxLines,
           ellipsis: titleOverflow == TextOverflow.ellipsis ? '\u2026' : null,
         )..layout(maxWidth: narrowWidth);
+        final titleHeight = titlePainter.height;
+        titlePainter.dispose();
 
         final effectiveImageHeight = imageHeight + imageBottomSpacing;
         final remainingHeight =
-            effectiveImageHeight - titlePainter.height - titleBodySpacing;
+            effectiveImageHeight - titleHeight - titleBodySpacing;
 
         // If the title alone already reaches (or nearly reaches) the bottom of
         // the image, place the entire body full-width underneath the header row.
@@ -161,26 +163,57 @@ class WrappedImageStoryBody extends StatelessWidget {
           );
         }
 
+        // Only lay out enough lines to find the split point beside the image.
+        final estimatedLineHeight = (effectiveBodyStyle.fontSize ?? 14.0) *
+            (effectiveBodyStyle.height ?? 1.2);
+        final probeMaxLines = ((remainingHeight /
+                        (estimatedLineHeight > 8.0 ? estimatedLineHeight : 8.0))
+                    .ceil() +
+                2)
+            .clamp(2, 16);
+
         final bodyPainter = TextPainter(
           text: TextSpan(text: body, style: effectiveBodyStyle),
           textDirection: textDirection,
           textScaler: textScaler,
+          maxLines: probeMaxLines,
         )..layout(maxWidth: narrowWidth);
 
-        final lines = bodyPainter.computeLineMetrics();
-        int linesBeside = 0;
-        double accumulatedHeight = 0;
-        for (final line in lines) {
-          if (accumulatedHeight >= remainingHeight - 4.0) {
-            break;
+        final int linesBeside;
+        final bool allLinesFitBeside;
+        int splitOffset = body.length;
+        try {
+          final lines = bodyPainter.computeLineMetrics();
+          var beside = 0;
+          double accumulatedHeight = 0;
+          for (final line in lines) {
+            if (accumulatedHeight >= remainingHeight - 4.0) {
+              break;
+            }
+            accumulatedHeight += line.height;
+            beside++;
           }
-          accumulatedHeight += line.height;
-          linesBeside++;
+          linesBeside = beside;
+          final truncatedByProbe = bodyPainter.didExceedMaxLines;
+          allLinesFitBeside = (!truncatedByProbe && linesBeside >= lines.length) ||
+              (bodyMaxLines != null && linesBeside >= bodyMaxLines!);
+
+          if (!allLinesFitBeside && linesBeside < lines.length) {
+            final splitLine = lines[linesBeside];
+            final splitY =
+                (splitLine.baseline - splitLine.ascent) + splitLine.height * 0.5;
+            final startX = textDirection == TextDirection.rtl ? narrowWidth : 0.0;
+            splitOffset = bodyPainter
+                .getPositionForOffset(Offset(startX, splitY))
+                .offset
+                .clamp(0, body.length);
+          }
+        } finally {
+          bodyPainter.dispose();
         }
 
         // Everything fits beside the image (or is capped by bodyMaxLines there).
-        if (linesBeside >= lines.length ||
-            (bodyMaxLines != null && linesBeside >= bodyMaxLines!)) {
+        if (allLinesFitBeside) {
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -203,15 +236,6 @@ class WrappedImageStoryBody extends StatelessWidget {
             ],
           );
         }
-
-        final splitLine = lines[linesBeside];
-        final splitY =
-            (splitLine.baseline - splitLine.ascent) + splitLine.height * 0.5;
-        final startX = textDirection == TextDirection.rtl ? narrowWidth : 0.0;
-        final splitOffset = bodyPainter
-            .getPositionForOffset(Offset(startX, splitY))
-            .offset
-            .clamp(0, body.length);
 
         final topText = body.substring(0, splitOffset).trimRight();
         final bottomText = body.substring(splitOffset).trimLeft();

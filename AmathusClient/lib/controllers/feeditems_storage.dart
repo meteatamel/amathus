@@ -2,7 +2,38 @@ import 'dart:convert';
 
 import 'package:amathus/models/feed.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+const int _feedsIsolateThreshold = 16 * 1024;
+
+List<Feed> parseFeedListJsonString(String raw) {
+  final decoded = json.decode(raw) as List<dynamic>;
+  final feeds =
+      decoded.map((i) => Feed.fromJson(i as Map<String, dynamic>)).toList();
+  for (final feed in feeds) {
+    final items = feed.items;
+    if (items != null) {
+      for (final item in items) {
+        // Pre-compute and cache effectiveTopic off the UI isolate.
+        item.effectiveTopic;
+      }
+    }
+  }
+  return feeds;
+}
+
+Feed parseFeedJsonString(String raw) {
+  final decoded = json.decode(raw) as Map<String, dynamic>;
+  final feed = Feed.fromJson(decoded);
+  final items = feed.items;
+  if (items != null) {
+    for (final item in items) {
+      item.effectiveTopic;
+    }
+  }
+  return feed;
+}
 
 class FeedItemsStorage {
   String _byIdKey(String feedId) =>
@@ -15,10 +46,10 @@ class FeedItemsStorage {
       if (feedsJson == null || feedsJson.isEmpty) {
         return null;
       }
-      final decoded = json.decode(feedsJson) as List<dynamic>;
-      return decoded
-          .map((i) => Feed.fromJson(i as Map<String, dynamic>))
-          .toList();
+      if (!kIsWeb && feedsJson.length >= _feedsIsolateThreshold) {
+        return await compute(parseFeedListJsonString, feedsJson);
+      }
+      return parseFeedListJsonString(feedsJson);
     } catch (e) {
       return null;
     }
@@ -34,6 +65,15 @@ class FeedItemsStorage {
     }
   }
 
+  Future<bool> writeRecentRaw(String rawJson) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return await prefs.setString(Constants.FEED_ITEMS_RECENT_KEY, rawJson);
+    } catch (e) {
+      return false;
+    }
+  }
+
   Future<List<Feed>?> readColumnists() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -41,10 +81,10 @@ class FeedItemsStorage {
       if (feedsJson == null || feedsJson.isEmpty) {
         return null;
       }
-      final decoded = json.decode(feedsJson) as List<dynamic>;
-      return decoded
-          .map((i) => Feed.fromJson(i as Map<String, dynamic>))
-          .toList();
+      if (!kIsWeb && feedsJson.length >= _feedsIsolateThreshold) {
+        return await compute(parseFeedListJsonString, feedsJson);
+      }
+      return parseFeedListJsonString(feedsJson);
     } catch (e) {
       return null;
     }
@@ -63,6 +103,18 @@ class FeedItemsStorage {
     }
   }
 
+  Future<bool> writeColumnistsRaw(String rawJson) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return await prefs.setString(
+        Constants.FEED_ITEMS_COLUMNISTS_KEY,
+        rawJson,
+      );
+    } catch (e) {
+      return false;
+    }
+  }
+
   Future<Feed?> readById(String feedId) async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -70,8 +122,10 @@ class FeedItemsStorage {
       if (feedJson == null || feedJson.isEmpty) {
         return null;
       }
-      final decoded = json.decode(feedJson) as Map<String, dynamic>;
-      return Feed.fromJson(decoded);
+      if (!kIsWeb && feedJson.length >= _feedsIsolateThreshold) {
+        return await compute(parseFeedJsonString, feedJson);
+      }
+      return parseFeedJsonString(feedJson);
     } catch (e) {
       return null;
     }
@@ -82,6 +136,15 @@ class FeedItemsStorage {
       final prefs = await SharedPreferences.getInstance();
       final feedJson = json.encode(feed.toJson());
       return await prefs.setString(_byIdKey(feed.id), feedJson);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  Future<bool> writeByIdRaw(String feedId, String rawJson) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return await prefs.setString(_byIdKey(feedId), rawJson);
     } catch (e) {
       return false;
     }

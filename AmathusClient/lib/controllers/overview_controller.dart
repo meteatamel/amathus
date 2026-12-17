@@ -1,15 +1,30 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:amathus/controllers/overview_storage.dart';
 import 'package:amathus/models/overview.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
 import 'package:amathus/views/common/offline_banner.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+
+const int _overviewBytesIsolateThreshold = 16 * 1024;
+
+(NewsOverview, String) _decodeOverviewResponseBytes(Uint8List bytes) {
+  final raw = utf8.decode(bytes);
+  final overview = parseOverviewJsonString(raw);
+  return (overview, raw);
+}
 
 class OverviewController {
   final bool columnistsOnly;
   late final OverviewStorage _storage;
   static NewsOverview? _cachedOverview;
   static NewsOverview? _cachedColumnistsOverview;
+  static DateTime? _overviewFetchedAt;
+  static DateTime? _columnistsFetchedAt;
+  static Future<NewsOverview?>? _inFlightOverview;
+  static Future<NewsOverview?>? _inFlightColumnists;
+  static const Duration _memoryTtl = Duration(seconds: 60);
 
   OverviewController({this.columnistsOnly = false}) {
     _storage = OverviewStorage(
@@ -22,6 +37,10 @@ class OverviewController {
   static void clearCache() {
     _cachedOverview = null;
     _cachedColumnistsOverview = null;
+    _overviewFetchedAt = null;
+    _columnistsFetchedAt = null;
+    _inFlightOverview = null;
+    _inFlightColumnists = null;
   }
 
   NewsOverview? get memoryCached =>
@@ -45,7 +64,51 @@ class OverviewController {
     return memCached;
   }
 
-  Future<NewsOverview?> read({bool refresh = false}) async {
+  Future<NewsOverview?> read({
+    bool refresh = false,
+    bool bypassCache = false,
+  }) async {
+    final memCached =
+        columnistsOnly ? _cachedColumnistsOverview : _cachedOverview;
+    final fetchedAt =
+        columnistsOnly ? _columnistsFetchedAt : _overviewFetchedAt;
+    if (!refresh &&
+        !bypassCache &&
+        memCached != null &&
+        memCached.stories.isNotEmpty &&
+        fetchedAt != null &&
+        DateTime.now().difference(fetchedAt) < _memoryTtl) {
+      return memCached;
+    }
+
+    final existingInFlight =
+        columnistsOnly ? _inFlightColumnists : _inFlightOverview;
+    if (!refresh && !bypassCache && existingInFlight != null) {
+      return existingInFlight;
+    }
+
+    final future = _fetchFromServer(refresh: refresh);
+    if (columnistsOnly) {
+      _inFlightColumnists = future;
+    } else {
+      _inFlightOverview = future;
+    }
+    try {
+      return await future;
+    } finally {
+      if (columnistsOnly) {
+        if (identical(_inFlightColumnists, future)) {
+          _inFlightColumnists = null;
+        }
+      } else {
+        if (identical(_inFlightOverview, future)) {
+          _inFlightOverview = null;
+        }
+      }
+    }
+  }
+
+  Future<NewsOverview?> _fetchFromServer({required bool refresh}) async {
     ConnectivityController.instance.syncBrowserStatus();
     try {
       final queryParams = <String>[
@@ -59,16 +122,22 @@ class OverviewController {
           .timeout(const Duration(seconds: 40));
       if (response.statusCode == 200) {
         ConnectivityController.instance.reportOnline();
-        final decoded =
-            json.decode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-        final overview = NewsOverview.fromJson(decoded);
+        final bytes = response.bodyBytes;
+        final (overview, rawJson) = (!kIsWeb &&
+                bytes.length >= _overviewBytesIsolateThreshold)
+            ? await compute(_decodeOverviewResponseBytes, bytes)
+            : _decodeOverviewResponseBytes(bytes);
         if (overview.stories.isNotEmpty) {
+          final now = DateTime.now();
           if (columnistsOnly) {
             _cachedColumnistsOverview = overview;
+            _columnistsFetchedAt = now;
           } else {
             _cachedOverview = overview;
+            _overviewFetchedAt = now;
           }
-          await _storage.write(overview);
+          // Persist raw server JSON without re-encoding on the UI thread.
+          unawaited(_storage.writeRaw(rawJson));
           return overview;
         }
       } else {

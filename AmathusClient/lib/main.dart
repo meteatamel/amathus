@@ -4,8 +4,8 @@ import 'package:amathus/controllers/notifications_controller.dart';
 import 'package:amathus/models/feeditem.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
 import 'package:amathus/utils/deep_link.dart';
+import 'package:amathus/views/common/main_tabs_host.dart';
 import 'package:amathus/views/feeditem_view.dart';
-import 'package:amathus/views/overview_view.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:timeago/timeago.dart' as timeago;
@@ -25,9 +25,11 @@ Future<void> main() async {
       .attachScaffoldMessenger(_rootScaffoldMessengerKey);
   AppUpdateController.instance
       .attachScaffoldMessenger(_rootScaffoldMessengerKey);
-  await NotificationsController.instance.init();
 
   runApp(const AmathusApp());
+  // Initialize Firebase & notification listeners after first frame is queued
+  // so Android startup is never blocked waiting on Play Services/Firebase.
+  unawaited(NotificationsController.instance.init());
 }
 
 class AmathusApp extends StatelessWidget {
@@ -148,6 +150,6 @@ class _DeepLinkHostState extends State<_DeepLinkHost>
 
   @override
   Widget build(BuildContext context) {
-    return const OverviewView();
+    return const MainTabsHost();
   }
 }

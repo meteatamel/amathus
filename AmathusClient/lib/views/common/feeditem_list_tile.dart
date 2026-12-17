@@ -135,6 +135,8 @@ class FeedItemListTile extends StatelessWidget {
                                 : CachedNetworkImage(
                                     imageUrl: resolvedImage,
                                     fit: BoxFit.cover,
+                                    memCacheWidth: 288,
+                                    memCacheHeight: 228,
                                     errorWidget: (context, url, error) =>
                                         Container(
                                       color: const Color(0xFFF1F5F9),
