@@ -2,6 +2,7 @@ import 'package:amathus/controllers/notifications_controller.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
 import 'package:amathus/views/common/translate_iconbutton.dart';
 import 'package:amathus/views/overview_view.dart';
+import 'package:amathus/views/settings_view.dart';
 import 'package:flutter/material.dart';
 
 class NotificationsView extends StatelessWidget {
@@ -49,7 +50,7 @@ class NotificationsView extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 760),
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-                child: const _NotificationsSettingsCard(),
+                child: const NotificationsSettingsCard(),
               ),
             ),
           ),
@@ -138,7 +139,7 @@ class NotificationsOptInBanner extends StatelessWidget {
                                   Navigator.push(
                                     context,
                                     MaterialPageRoute(
-                                      builder: (_) => const NotificationsView(),
+                                      builder: (_) => const SettingsView(),
                                     ),
                                   );
                                 }
@@ -179,8 +180,8 @@ class NotificationsOptInBanner extends StatelessWidget {
   }
 }
 
-class _NotificationsSettingsCard extends StatelessWidget {
-  const _NotificationsSettingsCard();
+class NotificationsSettingsCard extends StatelessWidget {
+  const NotificationsSettingsCard({super.key});
 
   @override
   Widget build(BuildContext context) {

@@ -2,6 +2,8 @@ import 'package:amathus/controllers/app_update_controller.dart';
 import 'package:amathus/controllers/feeds_controller.dart';
 import 'package:amathus/models/feed.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
+import 'package:amathus/views/common/drawer.dart';
+import 'package:amathus/views/notifications_view.dart';
 import 'package:amathus/views/settings_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -47,6 +49,7 @@ AppUpdateInfo _makeInfo({
   UpdateAvailability availability = UpdateAvailability.updateAvailable,
   bool flexibleAllowed = true,
   InstallStatus installStatus = InstallStatus.unknown,
+  int? availableVersionCode = 6,
 }) {
   return AppUpdateInfo(
     updateAvailability: availability,
@@ -54,7 +57,7 @@ AppUpdateInfo _makeInfo({
     immediateAllowedPreconditions: const [],
     flexibleUpdateAllowed: flexibleAllowed,
     flexibleAllowedPreconditions: const [],
-    availableVersionCode: 2,
+    availableVersionCode: availableVersionCode,
     installStatus: installStatus,
     packageName: 'dev.atamel.cyprusbicommunalnews',
     clientVersionStalenessDays: 1,
@@ -110,7 +113,7 @@ void main() {
   });
 
   testWidgets(
-      'user denying flexible update resets to idle without error SnackBar',
+      'user denying flexible update keeps updateAvailable without error SnackBar',
       (tester) async {
     final messengerKey = GlobalKey<ScaffoldMessengerState>();
     final fake = _FakeUpdateClient()
@@ -130,7 +133,7 @@ void main() {
     await controller.checkForUpdate(userInitiated: true);
     await tester.pumpAndSettle();
 
-    expect(controller.statusNotifier.value, AppUpdateStatus.idle);
+    expect(controller.statusNotifier.value, AppUpdateStatus.updateAvailable);
     expect(find.byType(SnackBar), findsNothing);
   });
 
@@ -228,13 +231,15 @@ void main() {
     expect(find.text(Constants.APP_UPDATE_RESTART_ACTION), findsOneWidget);
   });
 
-  testWidgets('SettingsView renders App Updates card on Android and hides it on unsupported platforms',
+  testWidgets(
+      'SettingsView embeds Notifications, auto-checks latest version, shows Upgrade button when behind, and hides Upgrade when up to date',
       (tester) async {
     final messengerKey = GlobalKey<ScaffoldMessengerState>();
     final fake = _FakeUpdateClient()
       ..nextInfo = _makeInfo(
         availability: UpdateAvailability.updateAvailable,
         flexibleAllowed: true,
+        availableVersionCode: 6,
       )
       ..flexibleResult = AppUpdateResult.success;
 
@@ -256,6 +261,8 @@ void main() {
     AppUpdateController.instance.configureForTesting(
       client: fake,
       isSupportedOverride: true,
+      versionLoader: () async =>
+          const AppVersionInfo(version: '0.3.1', buildNumber: '5'),
     );
     AppUpdateController.instance.attachScaffoldMessenger(messengerKey);
 
@@ -267,20 +274,61 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text(Constants.APP_UPDATE_SECTION_TITLE), findsOneWidget);
-    expect(find.text(Constants.APP_UPDATE_CHECK_BUTTON), findsOneWidget);
+    // Notifications card is embedded in Settings.
+    expect(find.byType(NotificationsSettingsCard), findsOneWidget);
+    expect(find.text(Constants.NOTIFICATIONS_TITLE), findsOneWidget);
 
-    await tester.tap(find.text(Constants.APP_UPDATE_CHECK_BUTTON));
+    // App Updates automatically checked without a manual Check button.
+    expect(fake.checkCalls, 1);
+    expect(fake.startFlexibleCalls, 0);
+    expect(find.text(Constants.APP_UPDATE_SECTION_TITLE), findsOneWidget);
+    expect(find.text('Current version: 0.3.1 (5)'), findsOneWidget);
+    expect(find.text('Latest version: Build 6'), findsOneWidget);
+    expect(find.text(Constants.APP_UPDATE_UPGRADE_BUTTON), findsOneWidget);
+    expect(find.text(Constants.APP_UPDATE_CHECK_BUTTON), findsNothing);
+
+    // Tapping Upgrade triggers the flexible update and transitions to Restart.
+    await tester.tap(find.text(Constants.APP_UPDATE_UPGRADE_BUTTON));
     await tester.pumpAndSettle();
 
-    expect(fake.checkCalls, 1);
     expect(fake.startFlexibleCalls, 1);
-    expect(find.text(Constants.APP_UPDATE_READY_TITLE), findsOneWidget);
-    expect(find.text(Constants.APP_UPDATE_RESTART_ACTION), findsAtLeastNWidgets(1));
+    expect(find.textContaining(Constants.APP_UPDATE_READY_TITLE), findsOneWidget);
+    expect(
+      find.text(Constants.APP_UPDATE_RESTART_ACTION),
+      findsAtLeastNWidgets(1),
+    );
 
-    // Unsupported platform hides the card.
+    // When already on the latest version, show up-to-date status with no Upgrade button.
+    final upToDateFake = _FakeUpdateClient()
+      ..nextInfo = _makeInfo(
+        availability: UpdateAvailability.updateNotAvailable,
+        flexibleAllowed: false,
+        availableVersionCode: 5,
+      );
     AppUpdateController.instance.configureForTesting(
-      client: fake,
+      client: upToDateFake,
+      isSupportedOverride: true,
+      versionLoader: () async =>
+          const AppVersionInfo(version: '0.3.1', buildNumber: '5'),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        scaffoldMessengerKey: messengerKey,
+        home: SettingsView(key: UniqueKey()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Current version: 0.3.1 (5)'), findsOneWidget);
+    expect(
+      find.text('Latest version: 0.3.1 (5) • Up to date'),
+      findsOneWidget,
+    );
+    expect(find.text(Constants.APP_UPDATE_UPGRADE_BUTTON), findsNothing);
+
+    // Unsupported platform hides the App Updates card but keeps Notifications in Settings.
+    AppUpdateController.instance.configureForTesting(
+      client: upToDateFake,
       isSupportedOverride: false,
     );
     await tester.pumpWidget(
@@ -292,5 +340,24 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(Constants.APP_UPDATE_SECTION_TITLE), findsNothing);
+    expect(find.byType(NotificationsSettingsCard), findsOneWidget);
+  });
+
+  testWidgets('AppDrawer no longer lists Notifications separately from Settings',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(body: AppDrawer()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.text(Constants.SETTINGS),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text(Constants.SETTINGS), findsOneWidget);
+    expect(find.text(Constants.NOTIFICATIONS_PAGE_TITLE), findsNothing);
   });
 }

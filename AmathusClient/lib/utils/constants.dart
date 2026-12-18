@@ -1320,9 +1320,9 @@ String weatherRegionLabel(String region) {
 
 // In-app updates (Android / Google Play)
 String get APP_UPDATE_SECTION_TITLE => _trElEn(
-      "Uygulama Güncellemeleri",
-      "Ενημερώσεις Εφαρμογής",
-      "App Updates",
+      "Uygulama Sürümü",
+      "Έκδοση Εφαρμογής",
+      "App Version",
     );
 String get APP_UPDATE_CARD_SUBTITLE => _trElEn(
       "Google Play üzerinden yeni sürümleri kontrol edin.",
@@ -1368,6 +1368,36 @@ String get APP_UPDATE_CHECK_FAILED => _trElEn(
       "Şu anda güncellemeler denetlenemiyor.",
       "Δεν είναι δυνατός ο έλεγχος για ενημερώσεις αυτή τη στιγμή.",
       "Unable to check for updates right now.",
+    );
+String get APP_UPDATE_CURRENT_VERSION => _trElEn(
+      "Mevcut sürüm",
+      "Τρέχουσα έκδοση",
+      "Current version",
+    );
+String get APP_UPDATE_LATEST_VERSION => _trElEn(
+      "En son sürüm",
+      "Τελευταία έκδοση",
+      "Latest version",
+    );
+String get APP_UPDATE_UPGRADE_BUTTON => _trElEn(
+      "Güncelle",
+      "Ενημέρωση",
+      "Update",
+    );
+String get APP_UPDATE_BUILD_LABEL => _trElEn(
+      "Derleme",
+      "Έκδοση",
+      "Build",
+    );
+String get APP_UPDATE_STATUS_UP_TO_DATE_SHORT => _trElEn(
+      "Güncel",
+      "Ενημερωμένη",
+      "Up to date",
+    );
+String get APP_UPDATE_UNAVAILABLE_SHORT => _trElEn(
+      "Kullanılamıyor",
+      "Μη διαθέσιμο",
+      "Unavailable",
     );
 
 const Set<String> _darkLogoFeedIds = {

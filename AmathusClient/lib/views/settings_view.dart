@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:amathus/controllers/app_update_controller.dart';
 import 'package:amathus/controllers/feeds_controller.dart';
 import 'package:amathus/controllers/feeds_storage.dart';
@@ -5,6 +6,7 @@ import 'package:amathus/models/feed.dart';
 import 'package:amathus/views/common/feed_image.dart';
 import 'package:amathus/views/common/progress_indicator.dart';
 import 'package:amathus/views/common/translate_iconbutton.dart';
+import 'package:amathus/views/notifications_view.dart';
 import 'package:amathus/views/overview_view.dart';
 import 'package:flutter/material.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
@@ -105,18 +107,24 @@ class _ReorderableFeedListState extends State<_ReorderableFeedList> {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
-            child: ReorderableListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-              buildDefaultDragHandles: false,
-              header: Padding(
-                padding: const EdgeInsets.only(bottom: 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (AppUpdateController.instance.isSupportedPlatform) ...[
-                      const _AppUpdateCard(),
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(
+                overscroll: false,
+              ),
+              child: ReorderableListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                buildDefaultDragHandles: false,
+                header: Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (AppUpdateController.instance.isSupportedPlatform) ...[
+                        const _AppUpdateCard(),
+                        const SizedBox(height: 16),
+                      ],
+                      const NotificationsSettingsCard(),
                       const SizedBox(height: 18),
-                    ],
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
@@ -187,6 +195,7 @@ class _ReorderableFeedListState extends State<_ReorderableFeedList> {
                   ),
               ],
             ),
+            ),
           ),
         );
       },
@@ -206,32 +215,80 @@ class _ReorderableFeedListState extends State<_ReorderableFeedList> {
   }
 }
 
-class _AppUpdateCard extends StatelessWidget {
+class _AppUpdateCard extends StatefulWidget {
   const _AppUpdateCard();
+
+  @override
+  State<_AppUpdateCard> createState() => _AppUpdateCardState();
+}
+
+class _AppUpdateCardState extends State<_AppUpdateCard> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(AppUpdateController.instance.refreshAvailability());
+  }
 
   @override
   Widget build(BuildContext context) {
     final controller = AppUpdateController.instance;
-    return ValueListenableBuilder<AppUpdateStatus>(
-      valueListenable: controller.statusNotifier,
-      builder: (context, status, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        controller.statusNotifier,
+        controller.currentVersionNotifier,
+        controller.availableVersionCodeNotifier,
+        Constants.languageNotifier,
+      ]),
+      builder: (context, _) {
+        final status = controller.statusNotifier.value;
+        final currentVersion = controller.currentVersionNotifier.value;
+        final availableCode = controller.availableVersionCodeNotifier.value;
+
         final isBusy = status == AppUpdateStatus.checking ||
             status == AppUpdateStatus.downloading;
         final isReady = status == AppUpdateStatus.downloaded;
+        final hasUpdate = status == AppUpdateStatus.updateAvailable;
+        final isUpToDate = status == AppUpdateStatus.upToDate;
 
-        final String subtitle;
+        final String latestText;
+        Color latestColor = Colors.blueGrey.shade600;
+        FontWeight latestWeight = FontWeight.w500;
         switch (status) {
+          case AppUpdateStatus.idle:
           case AppUpdateStatus.checking:
-            subtitle = Constants.APP_UPDATE_CHECKING;
+            latestText = Constants.APP_UPDATE_CHECKING;
+            break;
+          case AppUpdateStatus.upToDate:
+            final latestVersionLabel = currentVersion != null
+                ? '${currentVersion.formatted} • ${Constants.APP_UPDATE_STATUS_UP_TO_DATE_SHORT}'
+                : Constants.APP_UPDATE_STATUS_UP_TO_DATE_SHORT;
+            latestText =
+                '${Constants.APP_UPDATE_LATEST_VERSION}: $latestVersionLabel';
+            latestColor = const Color(0xFF047857);
+            latestWeight = FontWeight.w600;
+            break;
+          case AppUpdateStatus.updateAvailable:
+            final versionSuffix = availableCode != null
+                ? '${Constants.APP_UPDATE_BUILD_LABEL} $availableCode'
+                : Constants.APP_UPDATE_UPGRADE_BUTTON;
+            latestText =
+                '${Constants.APP_UPDATE_LATEST_VERSION}: $versionSuffix';
+            latestColor = const Color(0xFF0F2942);
+            latestWeight = FontWeight.w700;
             break;
           case AppUpdateStatus.downloading:
-            subtitle = Constants.APP_UPDATE_DOWNLOADING;
+            latestText = Constants.APP_UPDATE_DOWNLOADING;
             break;
           case AppUpdateStatus.downloaded:
-            subtitle = Constants.APP_UPDATE_READY_TITLE;
+            latestText = availableCode != null
+                ? '${Constants.APP_UPDATE_READY_TITLE} (${Constants.APP_UPDATE_BUILD_LABEL} $availableCode)'
+                : Constants.APP_UPDATE_READY_TITLE;
+            latestColor = const Color(0xFF0F2942);
+            latestWeight = FontWeight.w700;
             break;
-          case AppUpdateStatus.idle:
-            subtitle = Constants.APP_UPDATE_CARD_SUBTITLE;
+          case AppUpdateStatus.unavailable:
+            latestText =
+                '${Constants.APP_UPDATE_LATEST_VERSION}: ${Constants.APP_UPDATE_UNAVAILABLE_SHORT}';
             break;
         }
 
@@ -242,10 +299,10 @@ class _AppUpdateCard extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(
-              color: isReady
+              color: (isReady || hasUpdate)
                   ? const Color(0xFF0F2942)
                   : const Color(0xFFE2E8F0),
-              width: isReady ? 1.5 : 1,
+              width: (isReady || hasUpdate) ? 1.5 : 1,
             ),
           ),
           child: Padding(
@@ -259,7 +316,7 @@ class _AppUpdateCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
-                    isReady
+                    (isReady || hasUpdate)
                         ? Icons.system_update_rounded
                         : Icons.update_rounded,
                     size: 20,
@@ -279,12 +336,24 @@ class _AppUpdateCard extends StatelessWidget {
                           color: Color(0xFF0F172A),
                         ),
                       ),
+                      if (currentVersion != null) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          '${Constants.APP_UPDATE_CURRENT_VERSION}: ${currentVersion.formatted}',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.blueGrey.shade700,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 2),
                       Text(
-                        subtitle,
+                        latestText,
                         style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.blueGrey.shade600,
+                          fontSize: 12.5,
+                          fontWeight: latestWeight,
+                          color: latestColor,
                         ),
                       ),
                     ],
@@ -313,19 +382,24 @@ class _AppUpdateCard extends StatelessWidget {
                     ),
                     child: Text(Constants.APP_UPDATE_RESTART_ACTION),
                   )
-                else
-                  OutlinedButton(
-                    onPressed: () =>
-                        controller.checkForUpdate(userInitiated: true),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFF0F2942),
-                      side: const BorderSide(color: Color(0xFFCBD5E1)),
+                else if (hasUpdate)
+                  FilledButton(
+                    onPressed: () => controller.startUpdate(),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF0F2942),
+                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
                         vertical: 8,
                       ),
                     ),
-                    child: Text(Constants.APP_UPDATE_CHECK_BUTTON),
+                    child: Text(Constants.APP_UPDATE_UPGRADE_BUTTON),
+                  )
+                else if (isUpToDate)
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    size: 22,
+                    color: Color(0xFF047857),
                   ),
               ],
             ),
