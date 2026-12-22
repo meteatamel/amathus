@@ -379,7 +379,7 @@ namespace Amathus.Common.Notifications
                                 Title = title,
                                 Body = body,
                                 ChannelId = "amathus_briefings",
-                                ClickAction = "FLUTTER_NOTIFICATION_CLICK"
+                                EventTimestamp = nowUtc
                             }
                         },
                         Apns = new ApnsConfig
@@ -511,7 +511,7 @@ namespace Amathus.Common.Notifications
                             Title = title,
                             Body = body,
                             ChannelId = "amathus_briefings",
-                            ClickAction = "FLUTTER_NOTIFICATION_CLICK"
+                            EventTimestamp = DateTime.UtcNow
                         }
                     },
                     Apns = new ApnsConfig
