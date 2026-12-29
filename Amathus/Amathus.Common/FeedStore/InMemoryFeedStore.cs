@@ -24,6 +24,7 @@ namespace Amathus.Common.FeedStore
     {
         private readonly Dictionary<string, Feed> _feeds;
         private readonly Dictionary<string, NewsOverview> _overviews = new();
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<string, OverviewStory> _overviewStories = new();
         private readonly System.Collections.Concurrent.ConcurrentDictionary<string, CachedTranslation> _translations = new();
         private readonly System.Collections.Concurrent.ConcurrentDictionary<string, NotificationSubscription> _notificationSubscriptions = new();
     
@@ -64,6 +65,23 @@ namespace Amathus.Common.FeedStore
             if (overview != null)
             {
                 var id = string.IsNullOrWhiteSpace(overview.Id) ? "latest" : overview.Id;
+                var expiresAt = System.DateTime.UtcNow.AddDays(7);
+                if (overview.Stories != null)
+                {
+                    foreach (var story in overview.Stories)
+                    {
+                        if (story == null) continue;
+                        if (string.IsNullOrWhiteSpace(story.Id))
+                        {
+                            var firstUrl = story.Sources != null && story.Sources.Count > 0
+                                ? story.Sources[0]?.Article?.Url?.AbsoluteUri
+                                : null;
+                            story.Id = OverviewStory.ComputeStableId(firstUrl, story.TitleEn);
+                        }
+                        story.ExpiresAt = expiresAt;
+                        _overviewStories[story.Id] = story.Copy();
+                    }
+                }
                 _overviews[id] = overview.Copy();
             }
             return Task.CompletedTask;
@@ -74,6 +92,26 @@ namespace Amathus.Common.FeedStore
             var docId = string.IsNullOrWhiteSpace(id) ? "latest" : id;
             var overview = _overviews.ContainsKey(docId) ? _overviews[docId].Copy() : null;
             return Task.FromResult(overview);
+        }
+
+        public Task<OverviewStory> ReadOverviewStoryAsync(string storyId)
+        {
+            if (string.IsNullOrWhiteSpace(storyId))
+            {
+                return Task.FromResult<OverviewStory>(null);
+            }
+
+            if (_overviewStories.TryGetValue(storyId.Trim(), out var story))
+            {
+                if (story.ExpiresAt != default && story.ExpiresAt.ToUniversalTime() < System.DateTime.UtcNow)
+                {
+                    _overviewStories.TryRemove(storyId.Trim(), out _);
+                    return Task.FromResult<OverviewStory>(null);
+                }
+                return Task.FromResult(story.Copy());
+            }
+
+            return Task.FromResult<OverviewStory>(null);
         }
 
         public Task<CachedTranslation> ReadTranslationAsync(string cacheKey)

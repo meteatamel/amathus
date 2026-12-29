@@ -3,6 +3,7 @@ import 'package:amathus/controllers/translate_controller.dart';
 import 'package:amathus/models/feeditem.dart';
 import 'package:amathus/models/overview.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
+import 'package:amathus/utils/url_sync.dart';
 import 'package:amathus/views/common/feed_image.dart';
 import 'package:amathus/views/common/offline_banner.dart';
 import 'package:amathus/views/common/share_iconbutton.dart';
@@ -54,8 +55,13 @@ void openOverviewSource(
 
 class OverviewStoryView extends StatelessWidget {
   final OverviewStory story;
+  final bool isColumnist;
 
-  const OverviewStoryView({super.key, required this.story});
+  const OverviewStoryView({
+    super.key,
+    required this.story,
+    this.isColumnist = false,
+  });
 
   List<OverviewStorySource> _visibleSources() {
     final filtered = story.sources
@@ -66,7 +72,12 @@ class OverviewStoryView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return BrowserUrlScope(
+      url: BrowserUrlSync.urlForOverviewStory(
+        story,
+        isColumnist: isColumnist,
+      ),
+      child: ListenableBuilder(
       listenable: Listenable.merge([
         Constants.languageNotifier,
         Constants.showOriginalNotifier,
@@ -197,6 +208,9 @@ class OverviewStoryView extends StatelessWidget {
                                     const SizedBox(width: 4),
                                     ShareIconButton(
                                       item: shareItem,
+                                      overviewStory: story,
+                                      overviewSources: sources,
+                                      isColumnist: isColumnist,
                                       compact: true,
                                     ),
                                   ],
@@ -296,6 +310,7 @@ class OverviewStoryView extends StatelessWidget {
           ),
         );
       },
+    ),
     );
   }
 }

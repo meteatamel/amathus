@@ -6,6 +6,7 @@ import 'package:amathus/controllers/translate_controller.dart';
 import 'package:amathus/main.dart';
 import 'package:amathus/models/feed.dart';
 import 'package:amathus/models/feeditem.dart';
+import 'package:amathus/models/overview.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
 import 'package:amathus/utils/deep_link.dart';
 import 'package:amathus/views/common/feed_image.dart';
@@ -232,15 +233,10 @@ void main() {
         baseUri: Uri.parse('https://amathus.example.com/'),
       );
 
-      expect(payload.subject, Constants.APP_NAME);
-      expect(payload.subject, isNot(contains(item.title)));
-      expect(payload.text, contains(item.title));
-      expect(payload.text, isNot(contains(Constants.APP_NAME)));
+      expect(payload.subject, isEmpty);
       expect(
         payload.text,
-        contains(
-          'https://amathus.example.com/?feed=cyprusmail&item=https%3A%2F%2Fcyprus-mail.com%2Ffestival',
-        ),
+        'https://amathus.example.com/?feed=cyprusmail&item=https%3A%2F%2Fcyprus-mail.com%2Ffestival',
       );
     });
 
@@ -310,8 +306,183 @@ void main() {
       expect(receivedTarget, isNotNull);
       expect(receivedTarget!.feedId, 'cyprusmail');
       expect(receivedTarget!.itemUrl, 'https://cyprus-mail.com/deep-linked');
+      expect(receivedTarget!.isOverviewStory, isFalse);
       expect(find.byType(FeedItemView), findsOneWidget);
       expect(find.text('Deep Linked Headline'), findsOneWidget);
+    });
+
+    test('buildOverviewShareUrl and buildOverviewSharePayload encode story param',
+        () {
+      final article = FeedItem(
+        'Source headline',
+        DateTime(2026, 12, 29, 10, 0),
+        'Source summary',
+        '<p>Source detail</p>',
+        null,
+        'https://cyprus-mail.com/ai-story-source',
+      );
+      final source = OverviewStorySource(
+        feedId: 'cyprusmail',
+        feedTitle: 'Cyprus Mail',
+        feedLanguage: 'en',
+        article: article,
+      );
+      final story = OverviewStory(
+        id: 'story-2',
+        titleEn: 'AI Summary Headline',
+        titleTr: 'YZ Özet Başlığı',
+        titleEl: 'Τίτλος Περίληψης',
+        narrativeEn: 'Combined AI summary narrative.',
+        narrativeTr: 'Birleşik YZ özeti.',
+        narrativeEl: 'Συνδυασμένη περίληψη.',
+        publishDate: DateTime(2026, 12, 29, 10, 0),
+        sources: [source],
+      );
+
+      final payload = buildOverviewSharePayload(
+        story,
+        title: 'AI Summary Headline',
+        baseUri: Uri.parse('https://amathus.example.com/share'),
+      );
+      expect(payload.subject, isEmpty);
+      final parsed = Uri.parse(payload.text);
+      expect(parsed.path, '/share');
+      expect(parsed.queryParameters['story'], 'story-2');
+      expect(parsed.queryParameters.containsKey('feed'), isFalse);
+      expect(parsed.queryParameters.containsKey('item'), isFalse);
+      expect(parsed.queryParameters.containsKey('columnist'), isFalse);
+
+      final colUrl = buildOverviewShareUrl(
+        story,
+        isColumnist: true,
+        baseUri: Uri.parse('https://amathus.example.com/share'),
+      );
+      final colParsed = Uri.parse(colUrl);
+      expect(colParsed.queryParameters['story'], 'story-2');
+      expect(colParsed.queryParameters['columnist'], '1');
+      expect(colParsed.queryParameters.containsKey('feed'), isFalse);
+      expect(colParsed.queryParameters.containsKey('item'), isFalse);
+    });
+
+    test('parseArticleDeepLink parses overview story links with or without item',
+        () {
+      final withBoth = parseArticleDeepLink(
+        Uri.parse(
+          'https://amathus.example.com/?story=story-1&feed=yeniduzen&item=https%3A%2F%2Fwww.yeniduzen.com%2Fa1',
+        ),
+      );
+      expect(withBoth, isNotNull);
+      expect(withBoth!.isOverviewStory, isTrue);
+      expect(withBoth.storyId, 'story-1');
+      expect(withBoth.feedId, 'yeniduzen');
+      expect(withBoth.itemUrl, 'https://www.yeniduzen.com/a1');
+
+      final storyOnly = parseArticleDeepLink(
+        Uri.parse('https://amathus.example.com/?story=story-3&columnist=1'),
+      );
+      expect(storyOnly, isNotNull);
+      expect(storyOnly!.isOverviewStory, isTrue);
+      expect(storyOnly.storyId, 'story-3');
+      expect(storyOnly.itemUrl, isEmpty);
+      expect(storyOnly.isColumnist, isTrue);
+    });
+
+    testWidgets(
+        'AmathusApp opens OverviewStoryView when given a story deep link',
+        (WidgetTester tester) async {
+      final article = FeedItem(
+        'Original newspaper headline',
+        DateTime(2026, 12, 29, 10, 0),
+        'Original summary',
+        '<p>Original body</p>',
+        null,
+        'https://cyprus-mail.com/story-source',
+      );
+      final source = OverviewStorySource(
+        feedId: 'cyprusmail',
+        feedTitle: 'Cyprus Mail',
+        feedLanguage: 'en',
+        article: article,
+      );
+      final story = OverviewStory(
+        id: 'story-1',
+        titleEn: 'AI Overview Story Headline',
+        titleTr: 'YZ Hikaye Başlığı',
+        titleEl: 'Τίτλος Ιστορίας',
+        narrativeEn: 'Synthesized multi-source summary.',
+        narrativeTr: 'Çok kaynaklı özet.',
+        narrativeEl: 'Συνθετική περίληψη.',
+        publishDate: DateTime(2026, 12, 29, 10, 0),
+        sources: [source],
+      );
+
+      DeepLinkTarget? receivedStoryTarget;
+      var articleResolverCalled = false;
+
+      await tester.pumpWidget(
+        AmathusApp(
+          initialUri: Uri.parse(
+            'https://amathus.example.com/?story=story-1&feed=cyprusmail&item=https%3A%2F%2Fcyprus-mail.com%2Fstory-source',
+          ),
+          overviewStoryResolver: (target) async {
+            receivedStoryTarget = target;
+            return story;
+          },
+          deepLinkResolver: (_) async {
+            articleResolverCalled = true;
+            return article;
+          },
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(receivedStoryTarget, isNotNull);
+      expect(receivedStoryTarget!.isOverviewStory, isTrue);
+      expect(articleResolverCalled, isFalse);
+      expect(find.byType(OverviewStoryView), findsOneWidget);
+      expect(find.text('AI Overview Story Headline'), findsOneWidget);
+      expect(find.text('Synthesized multi-source summary.'), findsOneWidget);
+    });
+
+    testWidgets(
+        'AmathusApp falls back to FeedItemView when overview story rotated out',
+        (WidgetTester tester) async {
+      final feed = Feed(
+        'cyprusmail',
+        'Cyprus Mail',
+        DateTime(2026, 12, 29),
+        null,
+        'https://cyprus-mail.com',
+        const [],
+        'en',
+      );
+      final fallbackItem = FeedItem(
+        'Fallback Newspaper Headline',
+        DateTime(2026, 12, 29, 10, 0),
+        'Fallback summary',
+        '<p>Fallback body</p>',
+        null,
+        'https://cyprus-mail.com/rotated-out',
+      )..feed = feed;
+
+      await tester.pumpWidget(
+        AmathusApp(
+          initialUri: Uri.parse(
+            'https://amathus.example.com/?story=story-1&feed=cyprusmail&item=https%3A%2F%2Fcyprus-mail.com%2Frotated-out',
+          ),
+          overviewStoryResolver: (_) async => null,
+          deepLinkResolver: (_) async => fallbackItem,
+        ),
+      );
+
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byType(OverviewStoryView), findsNothing);
+      expect(find.byType(FeedItemView), findsOneWidget);
+      expect(find.text('Fallback Newspaper Headline'), findsOneWidget);
     });
   });
 

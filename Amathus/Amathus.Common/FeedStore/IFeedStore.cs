@@ -31,6 +31,8 @@ namespace Amathus.Common.FeedStore
 
         Task<NewsOverview> ReadOverviewAsync(string id = "latest");
 
+        Task<OverviewStory> ReadOverviewStoryAsync(string storyId);
+
         Task<CachedTranslation> ReadTranslationAsync(string cacheKey);
 
         Task SaveTranslationAsync(CachedTranslation translation);

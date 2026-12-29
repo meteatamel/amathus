@@ -2,10 +2,12 @@ import 'dart:async';
 import 'package:amathus/controllers/app_update_controller.dart';
 import 'package:amathus/controllers/notifications_controller.dart';
 import 'package:amathus/models/feeditem.dart';
+import 'package:amathus/models/overview.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
 import 'package:amathus/utils/deep_link.dart';
 import 'package:amathus/views/common/main_tabs_host.dart';
 import 'package:amathus/views/feeditem_view.dart';
+import 'package:amathus/views/overview_story_view.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:timeago/timeago.dart' as timeago;
@@ -14,6 +16,9 @@ final GlobalKey<ScaffoldMessengerState> _rootScaffoldMessengerKey =
     GlobalKey<ScaffoldMessengerState>();
 
 typedef DeepLinkResolver = Future<FeedItem?> Function(DeepLinkTarget target);
+typedef OverviewStoryResolver = Future<OverviewStory?> Function(
+  DeepLinkTarget target,
+);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -35,11 +40,13 @@ Future<void> main() async {
 class AmathusApp extends StatelessWidget {
   final Uri? initialUri;
   final DeepLinkResolver? deepLinkResolver;
+  final OverviewStoryResolver? overviewStoryResolver;
 
   const AmathusApp({
     super.key,
     this.initialUri,
     this.deepLinkResolver,
+    this.overviewStoryResolver,
   });
 
   @override
@@ -80,6 +87,8 @@ class AmathusApp extends StatelessWidget {
           home: _DeepLinkHost(
             initialUri: initialUri ?? (kIsWeb ? Uri.base : null),
             resolver: deepLinkResolver ?? resolveArticleDeepLink,
+            overviewStoryResolver:
+                overviewStoryResolver ?? resolveOverviewStoryDeepLink,
           ),
         );
       },
@@ -90,10 +99,12 @@ class AmathusApp extends StatelessWidget {
 class _DeepLinkHost extends StatefulWidget {
   final Uri? initialUri;
   final DeepLinkResolver resolver;
+  final OverviewStoryResolver overviewStoryResolver;
 
   const _DeepLinkHost({
     required this.initialUri,
     required this.resolver,
+    required this.overviewStoryResolver,
   });
 
   @override
@@ -137,6 +148,22 @@ class _DeepLinkHostState extends State<_DeepLinkHost>
   Future<void> _openDeepLink(DeepLinkTarget target) async {
     if (_handled || !mounted) return;
     _handled = true;
+
+    if (target.isOverviewStory) {
+      final story = await widget.overviewStoryResolver(target);
+      if (story != null && mounted) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => OverviewStoryView(
+              story: story,
+              isColumnist: target.isColumnist,
+            ),
+          ),
+        );
+        return;
+      }
+      if (target.itemUrl.isEmpty) return;
+    }
 
     final item = await widget.resolver(target);
     if (item == null || !mounted) return;

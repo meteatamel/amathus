@@ -1523,7 +1523,12 @@ class OverviewStoryCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  ShareIconButton(item: shareItem, compact: true),
+                  ShareIconButton(
+                    item: shareItem,
+                    overviewStory: story,
+                    overviewSources: sources,
+                    compact: true,
+                  ),
                 ],
               ),
             ],
@@ -1670,11 +1675,17 @@ class InterleavedColumnCard extends StatelessWidget {
         narrative: narrative,
         resolvedImage: resolvedImage,
         shareItem: shareItem,
+        overviewStory: s,
+        overviewSources: srcList,
+        isColumnistOverview: true,
         onTap: () {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => OverviewStoryView(story: s),
+              builder: (_) => OverviewStoryView(
+                story: s,
+                isColumnist: true,
+              ),
             ),
           );
         },
@@ -1754,6 +1765,9 @@ class InterleavedColumnCard extends StatelessWidget {
     required String narrative,
     required String resolvedImage,
     required FeedItem shareItem,
+    OverviewStory? overviewStory,
+    List<OverviewStorySource>? overviewSources,
+    bool isColumnistOverview = false,
     required VoidCallback onTap,
     required Widget footerLeading,
   }) {
@@ -1846,7 +1860,13 @@ class InterleavedColumnCard extends StatelessWidget {
               Row(
                 children: [
                   Expanded(child: footerLeading),
-                  ShareIconButton(item: shareItem, compact: true),
+                  ShareIconButton(
+                    item: shareItem,
+                    overviewStory: overviewStory,
+                    overviewSources: overviewSources,
+                    isColumnist: isColumnistOverview,
+                    compact: true,
+                  ),
                 ],
               ),
             ],

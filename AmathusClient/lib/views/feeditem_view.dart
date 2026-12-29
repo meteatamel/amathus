@@ -9,6 +9,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
+import 'package:amathus/utils/url_sync.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart';
 import 'package:timeago/timeago.dart' as timeago;
 import 'package:url_launcher/url_launcher.dart';
@@ -29,10 +30,13 @@ class FeedItemView extends StatefulWidget {
 
 class _FeedItemViewState extends State<FeedItemView> {
   FeedItem get item => widget.item;
+  late String _syncedUrl;
 
   @override
   void initState() {
     super.initState();
+    _syncedUrl = BrowserUrlSync.urlForFeedItem(item);
+    BrowserUrlSync.push(_syncedUrl);
     Constants.languageNotifier.addListener(_syncTranslationWithAppLanguage);
     Constants.showOriginalNotifier.addListener(_syncTranslationWithAppLanguage);
     _syncTranslationWithAppLanguage();
@@ -40,6 +44,7 @@ class _FeedItemViewState extends State<FeedItemView> {
 
   @override
   void dispose() {
+    BrowserUrlSync.pop(_syncedUrl);
     Constants.languageNotifier.removeListener(_syncTranslationWithAppLanguage);
     Constants.showOriginalNotifier
         .removeListener(_syncTranslationWithAppLanguage);

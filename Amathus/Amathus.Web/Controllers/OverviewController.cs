@@ -136,6 +136,37 @@ namespace Amathus.Web.Controllers
             }
         }
 
+        [HttpGet("stories/{id}")]
+        public async Task<IActionResult> GetStory(string id)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                return BadRequest();
+            }
+
+            var story = await _feedStore.ReadOverviewStoryAsync(id.Trim());
+            if (story == null)
+            {
+                foreach (var overviewId in new[] { "latest", "latest_columnists" })
+                {
+                    var overview = await _feedStore.ReadOverviewAsync(overviewId);
+                    story = overview?.Stories?.FirstOrDefault(s =>
+                        string.Equals(s?.Id, id.Trim(), System.StringComparison.Ordinal));
+                    if (story != null)
+                    {
+                        break;
+                    }
+                }
+            }
+
+            if (story == null)
+            {
+                return NotFound();
+            }
+
+            return Ok(story);
+        }
+
         private static void EnsureStoryTopicsPopulated(NewsOverview overview)
         {
             if (overview?.Stories == null)

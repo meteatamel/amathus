@@ -149,4 +149,41 @@ class OverviewController {
 
     return await readStored();
   }
+
+  /// Fetches a single overview story by its stable ID, checking in-memory
+  /// caches first and falling back to `/api/v1/overview/stories/{id}` (which
+  /// serves persisted stories for 7 days after they rotate out of `latest`).
+  Future<OverviewStory?> readStoryById(String storyId) async {
+    final trimmedId = storyId.trim();
+    if (trimmedId.isEmpty) return null;
+
+    for (final cached in [
+      if (columnistsOnly) _cachedColumnistsOverview else _cachedOverview,
+      if (columnistsOnly) _cachedOverview else _cachedColumnistsOverview,
+    ]) {
+      if (cached == null) continue;
+      for (final story in cached.stories) {
+        if (story.id.trim() == trimmedId) {
+          return story;
+        }
+      }
+    }
+
+    try {
+      final url =
+          '${Constants.URL_OVERVIEW}/stories/${Uri.encodeComponent(trimmedId)}';
+      final response = await http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode == 200) {
+        final json =
+            jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+        return OverviewStory.fromJson(json);
+      }
+    } catch (_) {
+      // Best effort; caller may fall back to cached/stored overview.
+    }
+
+    return null;
+  }
 }

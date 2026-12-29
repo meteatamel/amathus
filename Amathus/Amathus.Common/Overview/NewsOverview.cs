@@ -14,6 +14,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using Amathus.Common.Feeds;
 using Amathus.Common.FeedStore;
 using Amathus.Common.Weather;
@@ -137,7 +139,46 @@ namespace Amathus.Common.Overview
         public string Topic { get; set; }
 
         [FirestoreProperty]
+        public DateTime ExpiresAt { get; set; }
+
+        [FirestoreProperty]
         public List<OverviewStorySource> Sources { get; set; } = new List<OverviewStorySource>();
+
+        /// <summary>
+        /// Computes a deterministic, URL-safe ID for an overview story based on
+        /// its primary source article URL (or fallback title), so re-ranking on
+        /// refresh never changes which story an ID refers to.
+        /// </summary>
+        public static string ComputeStableId(string primaryUrl, string fallbackTitle = null)
+        {
+            var key = NormalizeKey(primaryUrl);
+            if (string.IsNullOrEmpty(key))
+            {
+                key = (fallbackTitle ?? string.Empty).Trim().ToLowerInvariant();
+            }
+            if (string.IsNullOrEmpty(key))
+            {
+                return $"s-{Guid.NewGuid():N}".Substring(0, 14);
+            }
+
+            using var sha = SHA256.Create();
+            var hash = sha.ComputeHash(Encoding.UTF8.GetBytes(key));
+            return "s-" + Convert.ToHexString(hash).Substring(0, 12).ToLowerInvariant();
+        }
+
+        private static string NormalizeKey(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                return string.Empty;
+            }
+            var normalized = url.Trim().TrimEnd('/');
+            if (normalized.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            {
+                normalized = "https://" + normalized.Substring("http://".Length);
+            }
+            return normalized.ToLowerInvariant();
+        }
 
         public OverviewStory Copy()
         {

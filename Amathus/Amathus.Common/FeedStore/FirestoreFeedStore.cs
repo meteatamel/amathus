@@ -27,8 +27,10 @@ namespace Amathus.Common.FeedStore
         private readonly FirestoreDb _firestore;
         private readonly CollectionReference _feeds;
         private readonly CollectionReference _overviews;
+        private readonly CollectionReference _overviewStories;
         private readonly CollectionReference _translations;
         private readonly CollectionReference _notificationSubscriptions;
+        private static readonly TimeSpan OverviewStoryTtl = TimeSpan.FromDays(7);
 
         public FirestoreFeedStore(string projectId)
         {
@@ -46,6 +48,7 @@ namespace Amathus.Common.FeedStore
             }
             _feeds = _firestore.Collection("feeds");
             _overviews = _firestore.Collection("overviews");
+            _overviewStories = _firestore.Collection("overview_stories");
             _translations = _firestore.Collection("translations");
             _notificationSubscriptions = _firestore.Collection("notification_subscriptions");
         }
@@ -95,8 +98,36 @@ namespace Amathus.Common.FeedStore
             }
 
             var id = string.IsNullOrWhiteSpace(overview.Id) ? "latest" : overview.Id;
+            var expiresAt = DateTime.UtcNow.Add(OverviewStoryTtl);
+            if (overview.Stories != null)
+            {
+                foreach (var story in overview.Stories)
+                {
+                    if (story == null) continue;
+                    if (string.IsNullOrWhiteSpace(story.Id))
+                    {
+                        var firstUrl = story.Sources != null && story.Sources.Count > 0
+                            ? story.Sources[0]?.Article?.Url?.AbsoluteUri
+                            : null;
+                        story.Id = OverviewStory.ComputeStableId(firstUrl, story.TitleEn);
+                    }
+                    story.ExpiresAt = expiresAt;
+                }
+            }
+
             var docRef = _overviews.Document(id);
             await docRef.SetAsync(overview, SetOptions.Overwrite);
+
+            // Persist each story individually for 7 days so shared links remain
+            // resolvable after the story rotates out of "latest".
+            if (overview.Stories != null)
+            {
+                foreach (var story in overview.Stories)
+                {
+                    if (story == null || string.IsNullOrWhiteSpace(story.Id)) continue;
+                    await _overviewStories.Document(story.Id).SetAsync(story, SetOptions.Overwrite);
+                }
+            }
         }
 
         public async Task<NewsOverview> ReadOverviewAsync(string id = "latest")
@@ -109,6 +140,28 @@ namespace Amathus.Common.FeedStore
             }
 
             return snapshot.ConvertTo<NewsOverview>();
+        }
+
+        public async Task<OverviewStory> ReadOverviewStoryAsync(string storyId)
+        {
+            if (string.IsNullOrWhiteSpace(storyId))
+            {
+                return null;
+            }
+
+            var snapshot = await _overviewStories.Document(storyId.Trim()).GetSnapshotAsync();
+            if (!snapshot.Exists)
+            {
+                return null;
+            }
+
+            var story = snapshot.ConvertTo<OverviewStory>();
+            if (story != null && story.ExpiresAt != default && story.ExpiresAt.ToUniversalTime() < DateTime.UtcNow)
+            {
+                return null;
+            }
+
+            return story;
         }
 
         public async Task<CachedTranslation> ReadTranslationAsync(string cacheKey)

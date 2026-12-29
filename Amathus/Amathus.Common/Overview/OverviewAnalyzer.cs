@@ -592,7 +592,7 @@ namespace Amathus.Common.Overview
 
                 stories.Add(new OverviewStory
                 {
-                    Id = $"story-{rank}",
+                    Id = OverviewStory.ComputeStableId(sources[0].Article.Url?.AbsoluteUri, titleEn),
                     TitleEn = titleEn,
                     TitleTr = NullIfEmpty(gs.TitleTr) ?? NullIfEmpty(gs.TitleEn) ?? sources[0].Article.Title,
                     TitleEl = NullIfEmpty(gs.TitleEl) ?? NullIfEmpty(gs.TitleEn) ?? sources[0].Article.Title,
@@ -629,9 +629,13 @@ namespace Amathus.Common.Overview
                 .OrderByDescending(x => x.bucket)
                 .ThenByDescending(x => x.isRecent)
                 .ThenBy(x => x.originalIndex)
-                .Select((x, i) =>
+                .Select(x =>
                 {
-                    x.story.Id = $"story-{i + 1}";
+                    if (string.IsNullOrWhiteSpace(x.story.Id))
+                    {
+                        var firstUrl = x.story.Sources?.FirstOrDefault()?.Article?.Url?.AbsoluteUri;
+                        x.story.Id = OverviewStory.ComputeStableId(firstUrl, x.story.TitleEn);
+                    }
                     return x.story;
                 })
                 .ToList();
@@ -658,7 +662,11 @@ namespace Amathus.Common.Overview
                             foreach (var extra in extraOverview.Stories)
                             {
                                 if (stories.Count >= targetStoryCount) break;
-                                extra.Id = $"story-{stories.Count + 1}";
+                                if (string.IsNullOrWhiteSpace(extra.Id))
+                                {
+                                    var firstUrl = extra.Sources?.FirstOrDefault()?.Article?.Url?.AbsoluteUri;
+                                    extra.Id = OverviewStory.ComputeStableId(firstUrl, extra.TitleEn);
+                                }
                                 stories.Add(extra);
                             }
                         }
@@ -1110,7 +1118,7 @@ namespace Amathus.Common.Overview
 
                 stories.Add(new OverviewStory
                 {
-                    Id = $"story-{rank}",
+                    Id = OverviewStory.ComputeStableId(primary.Item.Url?.AbsoluteUri, enLeadTitle),
                     TitleEn = enLeadTitle,
                     TitleTr = titleTrTask.Result,
                     TitleEl = titleElTask.Result,
@@ -1186,7 +1194,11 @@ namespace Amathus.Common.Overview
 
             for (int i = 0; i < reordered.Count; i++)
             {
-                reordered[i].Id = $"story-{i + 1}";
+                if (string.IsNullOrWhiteSpace(reordered[i].Id))
+                {
+                    var firstUrl = reordered[i].Sources?.FirstOrDefault()?.Article?.Url?.AbsoluteUri;
+                    reordered[i].Id = OverviewStory.ComputeStableId(firstUrl, reordered[i].TitleEn);
+                }
             }
 
             return reordered;

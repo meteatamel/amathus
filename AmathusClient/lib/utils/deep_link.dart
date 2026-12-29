@@ -2,6 +2,7 @@ import 'package:amathus/controllers/feeditems_controller.dart';
 import 'package:amathus/controllers/overview_controller.dart';
 import 'package:amathus/models/feed.dart';
 import 'package:amathus/models/feeditem.dart';
+import 'package:amathus/models/overview.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
 import 'package:flutter/foundation.dart';
 
@@ -23,13 +24,17 @@ class SharePayload {
 class DeepLinkTarget {
   final String itemUrl;
   final String? feedId;
+  final String? storyId;
   final bool isColumnist;
 
   const DeepLinkTarget({
     required this.itemUrl,
     this.feedId,
+    this.storyId,
     this.isColumnist = false,
   });
+
+  bool get isOverviewStory => storyId != null && storyId!.isNotEmpty;
 }
 
 /// Resolves the deployed app base URI.
@@ -72,24 +77,70 @@ String buildArticleShareUrl(FeedItem item, {Uri? baseUri}) {
   return base.replace(queryParameters: queryParameters).toString();
 }
 
-/// Builds a clean share payload without duplicating [Constants.APP_NAME] or
-/// the article headline across `subject` and `text`.
+/// Builds a clean URL-only share payload so copy/paste always yields a ready-to-use URL.
 SharePayload buildSharePayload(FeedItem item, {Uri? baseUri}) {
-  final cleanTitle = item.title.trim();
   final shareUrl = buildArticleShareUrl(item, baseUri: baseUri);
-  final text = cleanTitle.isNotEmpty ? '$cleanTitle\n$shareUrl' : shareUrl;
   return SharePayload(
-    text: text,
-    subject: Constants.APP_NAME,
+    text: shareUrl,
+    subject: '',
   );
 }
 
-/// Parses an incoming app URI for article deep-link query parameters.
+/// Builds a share URL for an AI overview story pointing to the server-side
+/// Open Graph preview endpoint (`/share?story=...`), which serves the story's
+/// hero image and AI headline to social crawlers and redirects browsers into
+/// the Flutter app.
+String buildOverviewShareUrl(
+  OverviewStory story, {
+  bool isColumnist = false,
+  List<OverviewStorySource>? sources,
+  Uri? baseUri,
+}) {
+  final base = baseUri != null
+      ? resolveAppBaseUri(baseUri: baseUri)
+      : Uri.parse(Constants.URL_SHARE);
+  final storyId = story.id.trim();
+
+  final queryParameters = <String, String>{
+    if (storyId.isNotEmpty) 'story': storyId,
+    if (isColumnist) 'columnist': '1',
+  };
+
+  if (queryParameters.isEmpty) {
+    return base.toString();
+  }
+  return base.replace(queryParameters: queryParameters).toString();
+}
+
+/// Builds a clean URL-only share payload for an AI overview story so copy/paste
+/// always yields a ready-to-use URL.
+SharePayload buildOverviewSharePayload(
+  OverviewStory story, {
+  String? title,
+  bool isColumnist = false,
+  List<OverviewStorySource>? sources,
+  Uri? baseUri,
+}) {
+  final shareUrl = buildOverviewShareUrl(
+    story,
+    isColumnist: isColumnist,
+    sources: sources,
+    baseUri: baseUri,
+  );
+  return SharePayload(
+    text: shareUrl,
+    subject: '',
+  );
+}
+
+/// Parses an incoming app URI for article or overview story deep-link query parameters.
 DeepLinkTarget? parseArticleDeepLink(Uri? uri) {
   if (uri == null) return null;
 
   var params = uri.queryParameters;
-  if (!params.containsKey('item') && uri.fragment.contains('?')) {
+  if (!params.containsKey('item') &&
+      !params.containsKey('story') &&
+      uri.fragment.contains('?')) {
     final fragUri = Uri.tryParse(uri.fragment);
     if (fragUri != null) {
       params = fragUri.queryParameters;
@@ -97,7 +148,8 @@ DeepLinkTarget? parseArticleDeepLink(Uri? uri) {
   }
 
   final itemUrl = (params['item'] ?? '').trim();
-  if (itemUrl.isEmpty) return null;
+  final storyId = (params['story'] ?? '').trim();
+  if (itemUrl.isEmpty && storyId.isEmpty) return null;
 
   final feedId = (params['feed'] ?? '').trim();
   final columnistParam = (params['columnist'] ?? '').trim().toLowerCase();
@@ -106,6 +158,7 @@ DeepLinkTarget? parseArticleDeepLink(Uri? uri) {
   return DeepLinkTarget(
     itemUrl: itemUrl,
     feedId: feedId.isEmpty ? null : feedId,
+    storyId: storyId.isEmpty ? null : storyId,
     isColumnist: isColumnist,
   );
 }
@@ -146,6 +199,37 @@ FeedItem? _findInFeed(Feed? feed, String targetUrl) {
       return item;
     }
   }
+  return null;
+}
+
+/// Resolves a [DeepLinkTarget] with [DeepLinkTarget.storyId] into an
+/// [OverviewStory] via `/api/v1/overview/stories/{id}` (persisted for 7 days),
+/// with legacy fallback matching by source article URL when `itemUrl` is present.
+Future<OverviewStory?> resolveOverviewStoryDeepLink(
+  DeepLinkTarget target, {
+  OverviewController? overviewController,
+}) async {
+  if (!target.isOverviewStory) return null;
+
+  final controller = overviewController ??
+      OverviewController(columnistsOnly: target.isColumnist);
+
+  final byId = await controller.readStoryById(target.storyId!);
+  if (byId != null) return byId;
+
+  if (target.itemUrl.isNotEmpty) {
+    final overview = await controller.read() ?? await controller.readStored();
+    if (overview != null) {
+      for (final story in overview.stories) {
+        for (final source in story.sources) {
+          if (_urlsMatch(source.article.url, target.itemUrl)) {
+            return story;
+          }
+        }
+      }
+    }
+  }
+
   return null;
 }
 

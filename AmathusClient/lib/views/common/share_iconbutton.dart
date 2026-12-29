@@ -1,4 +1,5 @@
 import 'package:amathus/models/feeditem.dart';
+import 'package:amathus/models/overview.dart';
 import 'package:amathus/utils/constants.dart' as Constants;
 import 'package:amathus/utils/deep_link.dart';
 import 'package:flutter/material.dart';
@@ -6,12 +7,18 @@ import 'package:share_plus/share_plus.dart';
 
 class ShareIconButton extends StatelessWidget {
   final FeedItem item;
+  final OverviewStory? overviewStory;
+  final List<OverviewStorySource>? overviewSources;
+  final bool isColumnist;
   final bool showLabel;
   final bool compact;
 
   const ShareIconButton({
     super.key,
     required this.item,
+    this.overviewStory,
+    this.overviewSources,
+    this.isColumnist = false,
     this.showLabel = false,
     this.compact = false,
   });
@@ -84,11 +91,18 @@ class ShareIconButton extends StatelessWidget {
 
   Future<void> _socialShare(BuildContext context) async {
     final box = context.findRenderObject() as RenderBox?;
-    final payload = buildSharePayload(item);
+    final payload = overviewStory != null
+        ? buildOverviewSharePayload(
+            overviewStory!,
+            title: item.title,
+            isColumnist: isColumnist,
+            sources: overviewSources,
+          )
+        : buildSharePayload(item);
     await SharePlus.instance.share(
       ShareParams(
         text: payload.text,
-        subject: payload.subject,
+        subject: payload.subject.isNotEmpty ? payload.subject : null,
         sharePositionOrigin:
             box != null ? box.localToGlobal(Offset.zero) & box.size : null,
       ),
