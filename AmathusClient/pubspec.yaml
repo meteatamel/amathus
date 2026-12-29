@@ -1,7 +1,7 @@
 name: amathus
 description: Cyprus Bicommunal News - The Flutter client of Amathus
 publish_to: 'none'
-version: 0.4.0+6
+version: 0.5.0+7
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
