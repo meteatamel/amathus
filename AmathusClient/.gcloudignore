@@ -6,7 +6,5 @@ android/
 ios/
 macos/
 test/
-build/ios/
-build/macos/
-build/app/
+build/*
 !build/web/
