@@ -8,6 +8,7 @@ import 'package:amathus/utils/deep_link.dart';
 import 'package:amathus/views/common/main_tabs_host.dart';
 import 'package:amathus/views/feeditem_view.dart';
 import 'package:amathus/views/overview_story_view.dart';
+import 'package:app_links/app_links.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:timeago/timeago.dart' as timeago;
@@ -113,7 +114,8 @@ class _DeepLinkHost extends StatefulWidget {
 
 class _DeepLinkHostState extends State<_DeepLinkHost>
     with WidgetsBindingObserver {
-  bool _handled = false;
+  StreamSubscription<Uri>? _appLinksSub;
+  String? _lastHandledUri;
 
   @override
   void initState() {
@@ -121,17 +123,38 @@ class _DeepLinkHostState extends State<_DeepLinkHost>
     WidgetsBinding.instance.addObserver(this);
     AppUpdateController.instance
         .attachScaffoldMessenger(_rootScaffoldMessengerKey);
-    final target = parseArticleDeepLink(widget.initialUri);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(AppUpdateController.instance.checkOnLaunch());
-      if (target != null) {
-        _openDeepLink(target);
+      if (widget.initialUri != null) {
+        _handleIncomingUri(widget.initialUri);
+      } else if (!kIsWeb) {
+        _initAppLinks();
       }
     });
   }
 
+  void _initAppLinks() {
+    final appLinks = AppLinks();
+    appLinks.getInitialLink().then(_handleIncomingUri).catchError((_) {});
+    _appLinksSub = appLinks.uriLinkStream.listen(
+      _handleIncomingUri,
+      onError: (_) {},
+    );
+  }
+
+  void _handleIncomingUri(Uri? uri) {
+    if (uri == null || !mounted) return;
+    final raw = uri.toString();
+    if (raw == _lastHandledUri) return;
+    final target = parseArticleDeepLink(uri);
+    if (target == null) return;
+    _lastHandledUri = raw;
+    unawaited(_openDeepLink(target));
+  }
+
   @override
   void dispose() {
+    _appLinksSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -146,8 +169,7 @@ class _DeepLinkHostState extends State<_DeepLinkHost>
   }
 
   Future<void> _openDeepLink(DeepLinkTarget target) async {
-    if (_handled || !mounted) return;
-    _handled = true;
+    if (!mounted) return;
 
     if (target.isOverviewStory) {
       final story = await widget.overviewStoryResolver(target);

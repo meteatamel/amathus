@@ -12,8 +12,11 @@ const String URL_MAIN = String.fromEnvironment(
 const String URL_FEEDS = "$URL_MAIN/feeds";
 const String URL_FEED_ITEMS = "$URL_MAIN/feeditems";
 const String URL_OVERVIEW = "$URL_MAIN/overview";
-String get URL_SHARE =>
-    URL_MAIN.replaceFirst(RegExp(r'/api/v1/?$'), '') + '/share';
+const String PROD_SHARE_URL =
+    "https://atamel.dev/apps/cyprus-bicommunal-news/share";
+String get URL_SHARE => kDebugMode
+    ? "${URL_MAIN.replaceFirst(RegExp(r'/api/v1/?$'), '')}/share"
+    : PROD_SHARE_URL;
 const String URL_WEATHER = "$URL_MAIN/weather";
 const String URL_PODCAST_AUDIO = "$URL_MAIN/overview/podcast/audio";
 const String URL_TRANSLATE = "$URL_MAIN/translate";
